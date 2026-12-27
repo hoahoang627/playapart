@@ -172,7 +172,10 @@ final class SettingsTextsTests: XCTestCase {
 
 /// The menu did nothing on macOS 27.3 (2026-12-27): SoundSplit waited for a question macOS no longer shows, and named a page that isn't there.
 final class PermissionTests: XCTestCase {
-    private let page = "System & App Protection Override", oldPage = "Accessibility"
+    private let oldPage = "Accessibility", guidePath = "../../docs/guide.md"
+    private let macOSWords = "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable"
+    private let pageSince = "ACCESSIBILITY_ADD_BYPASS"   // a name only macOS 27.3 and later have
+    private let words = ["ACCESSIBILITY": PermissionWords.page, "ACCESSIBILITY_ADD_BYPASS": PermissionWords.wholeMac, "ACCESSIBILITY_BYPASS_ALLOW": PermissionWords.confirm]
 
     func testWithoutAQuestionTheSettingsPageIsOpened() {
         XCTAssertEqual(permissionRoute(knowsSingleApps: true), .settingsPage)
@@ -183,11 +186,34 @@ final class PermissionTests: XCTestCase {
         XCTAssertEqual(reaction(to: .done), .nothing)
         for problem in [Outcome.notFound(choice.screen), .notConnected(choice.screen), .stuck, .lost] { XCTAssertEqual(reaction(to: problem), .showMessage) }
     }
-    func testTheStepsNameThePageAndTheSmallerChoice() {
+    func testAMenuChoiceLeavesTheClipboardAlone() {
+        var chosen = PermissionProgress(), pressed = PermissionProgress()
+        XCTAssertEqual(chosen.next(route: .settingsPage, pressed: false), [.request, .openPage])
+        XCTAssertEqual(pressed.next(route: .settingsPage, pressed: true), [.request, .copyPlace, .openPage])
+    }
+    func testTheQuestionComesOnceThenThePage() {
+        var progress = PermissionProgress()
+        XCTAssertFalse(progress.asked)
+        XCTAssertEqual(progress.next(route: .question, pressed: true), [.request])
+        XCTAssertTrue(progress.asked)
+        XCTAssertEqual(progress.next(route: .question, pressed: false), [.openPage])
+    }
+    func testTheStepsNameEveryButton() {
         let steps = Texts.permission(given: false, asked: true, route: .settingsPage)
-        XCTAssertTrue(steps.contains(page)); XCTAssertTrue(steps.contains("Choose Apps")); XCTAssertTrue(steps.contains("Control Center"))
+        for name in words.values { XCTAssertTrue(steps.contains(name), name) }
         XCTAssertFalse(steps.contains(oldPage))
         XCTAssertFalse(Texts.message(.needsPermission)!.contains(oldPage))
+    }
+    func testTheGuideNamesEveryButton() throws {
+        let guide = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(guidePath), encoding: .utf8)
+        for name in words.values { XCTAssertTrue(guide.contains("**\(name)**"), name) }
+    }
+    /// The first steps we wrote named buttons macOS doesn't have (2026-12-27).
+    func testTheNamesAreMacOSsOwn() throws {
+        guard let data = FileManager.default.contents(atPath: macOSWords),
+              let all = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let english = all["en"] as? [String: Any], english[pageSince] != nil else { throw XCTSkip("this macOS doesn't have the page") }
+        for (key, name) in words { XCTAssertEqual(english[key] as? String, name) }
     }
     func testTheLineSaysWhereYouAre() {
         for route in [PermissionRoute.question, .settingsPage] {

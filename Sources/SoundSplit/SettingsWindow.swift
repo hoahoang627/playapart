@@ -9,7 +9,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var screen = Settings.screen ?? ""
     @Published private(set) var opensAtLogin = LoginItem.isOn
     @Published private(set) var permitted = Permission.isGiven
-    @Published private(set) var askedPermission = false
+    @Published private(set) var permissionProgress = PermissionProgress()
     @Published private(set) var loginRefused = false
     @Published private(set) var restarting = false
     @Published var connecting = false               // the menu's steps are running
@@ -26,7 +26,7 @@ final class SettingsModel: ObservableObject {
     func opened() {
         opensAtLogin = LoginItem.isOn; loginRefused = false; restartNote = nil
         devices.start { [weak self] in self?.nearby = $0 }
-        permitted = Permission.isGiven; askedPermission = false
+        permitted = Permission.isGiven
         permissionTimer?.invalidate()
         permissionTimer = Timer.scheduledTimer(withTimeInterval: Self.permissionPause, repeats: true) { [weak self] _ in
             guard let self else { return }
@@ -35,11 +35,7 @@ final class SettingsModel: ObservableObject {
         }
     }
     func closed() { permissionTimer?.invalidate(); permissionTimer = nil }
-    func askPermission() {
-        // A question is shown once at most. After that only the page in System Settings helps.
-        if askedPermission, Permission.route == .question { Permission.openSettings() } else { Permission.ask() }
-        askedPermission = true
-    }
+    func askPermission(pressed: Bool) { permissionProgress.next(route: Permission.route, pressed: pressed).forEach(Permission.perform) }
     func names(with chosen: String) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
     func choose(speaker name: String) { speaker = name; Settings.speaker = name; changed() }
     func choose(screen name: String) { screen = name; Settings.screen = name; changed() }
@@ -65,10 +61,10 @@ struct SettingsView: View {
             Section {
                 LabeledContent(Texts.permissionLabel) {
                     if model.permitted { Label(Texts.permissionGiven, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                    else { Button(Texts.permissionButton, action: model.askPermission) }
+                    else { Button(Texts.permissionButton) { model.askPermission(pressed: true) } }
                 }
             } footer: {
-                explanation(Texts.permission(given: model.permitted, asked: model.askedPermission, route: Permission.route))
+                explanation(Texts.permission(given: model.permitted, asked: model.permissionProgress.asked, route: Permission.route))
             }
             Section {
                 Toggle(Texts.openAtLogin, isOn: Binding(get: { model.opensAtLogin }, set: model.openAtLogin))
@@ -110,7 +106,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     var isRestarting: Bool { model.restarting }
     func connecting(_ now: Bool) { model.connecting = now }
     func windowWillClose(_ notification: Notification) { model.closed() }
-    func askPermission() { show(); model.askPermission() }
+    func askPermission() { show(); model.askPermission(pressed: false) }
     func show() {
         model.opened()
         NSApp.activate(ignoringOtherApps: true)

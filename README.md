@@ -46,7 +46,7 @@ Without an Apple developer certificate on your Mac the app is signed for this Ma
 
 1. Turn on your AirPlay TV and speaker, and open SoundSplit.
 2. In **Settings**, choose the speaker under **Sound on** and the TV under **Picture on**.
-3. Click **Allow…** and follow the steps, so that SoundSplit may connect the devices. On macOS 27.3 and later you add it by hand, for Control Center only.
+3. Click **Allow…** and follow the steps, so that SoundSplit may connect the devices. On macOS 27.3 and later you add it by hand; the [guide](docs/guide.md#allow-it-to-connect-devices-once) shows each step.
 4. Click the speaker icon in the menu bar and choose **Sound on …, picture on …**.
 
 The **[user guide](docs/guide.md)** has every step with a picture, starting with the Mac, using a phone as the speaker, and what to do when there is no sound.

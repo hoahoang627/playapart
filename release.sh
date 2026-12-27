@@ -8,10 +8,12 @@ APP_NAME=SoundSplit; BUNDLE_ID=com.hoahoang.soundsplit; DEVELOPMENT_CERTIFICATE=
 REPOSITORY=hoahoang627/soundsplit; BRANCH=main; CHECK=test
 # .releases is hidden on purpose: Finder would otherwise offer its copies of the app next to the installed one.
 NOTARY_TRIES=30; NOTARY_PAUSE=20        # Apple's check: seconds to minutes
-VERSION=$(./build.sh --version); TAG="v$VERSION"; OUT=".releases/$VERSION"; ARCHIVE="$OUT/$APP_NAME.xcarchive"
+VERSION=$(./build.sh --version); TAG="v$VERSION"
 fail() { echo "release: $1" >&2; exit 1; }
 
 TRY=0; [ "${1:-}" = "--try" ] && TRY=1
+OUT=".releases/$VERSION"; [ "$TRY" = 0 ] || OUT=".releases/try"   # a try never replaces the files of a published version
+ARCHIVE="$OUT/$APP_NAME.xcarchive"
 [ -z "$(git status --porcelain)" ] || fail "commit your changes first"
 if [ "$TRY" = 0 ]; then
   git fetch -q origin "$BRANCH" --tags

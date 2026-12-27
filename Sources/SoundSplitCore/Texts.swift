@@ -73,11 +73,12 @@ extension Texts {
         }
     }
     private static let permissionSteps = """
-        In the page that opened, System & App Protection Override:
-        1. Click + and choose SoundSplit.
-        2. Choose “Choose Apps”, not “Override System Protections”.
-        3. Click + again, press Command-Shift-G, paste with Command-V and press Return: SoundSplit has copied where Control Center is.
-        4. Allow it At Any Time. Then come back here: this line changes by itself.
+        In the page that opened, \(PermissionWords.page):
+        1. Click + and choose SoundSplit. If it isn't shown, click \(permissionButton) here to copy where it is. Then press Command-Shift-G in the list, paste with Command-V and press Return.
+        2. Choose “\(PermissionWords.wholeMac)”.
+        3. Confirm each warning, then click “\(PermissionWords.confirm)”.
+        4. Come back here: this line changes by itself.
+        macOS warns you because this lets an app control the whole Mac. SoundSplit uses it only for the AirPlay buttons in Control Center.
         """
     /// Under the two device choices.
     public static func advice(speaker: String, screen: String) -> String {

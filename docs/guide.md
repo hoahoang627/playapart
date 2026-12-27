@@ -46,14 +46,17 @@ macOS lets an app connect AirPlay devices only by pressing the buttons in Contro
 
 In Settings, next to **Connect AirPlay devices**, click **Allow…**. What comes next depends on your macOS version (Apple menu › About This Mac).
 
-**macOS 27.3 or later.** macOS doesn't ask by itself. SoundSplit opens the right page, **System & App Protection Override**, and you add two things:
+**macOS 27.3 or later.** macOS doesn't ask by itself. SoundSplit opens the right page, **System & App Protection Override**, and you add SoundSplit there:
 
-1. Click **+** and choose **SoundSplit** in your Applications folder. macOS may ask for your password.
-2. Choose **Choose Apps**. Don't choose **Override System Protections**: that would let SoundSplit control your whole Mac, and it doesn't need that.
-3. Click **+** again to add Control Center. Press **Command-Shift-G**, paste with **Command-V** and press Return. SoundSplit has copied the place for you; it is `/System/Library/CoreServices/ControlCenter.app`.
-4. Set Control Center to **At Any Time**. If macOS first allows it for 24 hours only, change it to At Any Time afterwards; otherwise macOS asks again the next day.
+1. Click **+** and choose **SoundSplit**. If it isn't shown, press **Command-Shift-G**, paste with **Command-V** and press Return: **Allow…** has copied where SoundSplit is.
+2. macOS asks how much SoundSplit may control. Choose **Override System Protections**.
+3. macOS shows a list of warnings. Confirm each one, then click **Allow System & App Protection Override**. macOS may ask for your password or fingerprint.
 
-**Before macOS 27.3.** macOS asks whether SoundSplit may control this computer. Open the page it offers and switch on **SoundSplit**. The page is called Accessibility, or Device Control and Data Access, depending on the version.
+The warnings are serious, and they are true for any app you add here: it could control your whole Mac and read what you type. SoundSplit uses it only to press the AirPlay buttons in Control Center, and its [source code](../Sources/SoundSplit) is open for you to check. If you don't want to allow this, connect the devices by hand in Control Center; SoundSplit can still move the sound between them.
+
+macOS also offers **Choose Apps**, for single apps only. That would be enough for SoundSplit, but we haven't managed to add Control Center there yet.
+
+**Before macOS 27.3.** macOS asks whether SoundSplit may control this computer. Open the page it offers and switch on **SoundSplit**.
 
 When it worked, the line in SoundSplit's Settings shows a green **Allowed**.
 
@@ -94,7 +97,6 @@ Don't change the receiver app's settings while it is playing: that can leave the
 | "The Mac's AirPlay is stuck" | **Restart AirPlay…** in Settings. macOS asks for an administrator's password, and the picture stops for a moment. If that doesn't help, restart the Mac. |
 | The TV went dark and stays dark | Choose **Sound and picture on** *TV*, or choose the TV in Control Center › Screen Mirroring. |
 | I choose a menu line and only the Settings window opens | SoundSplit isn't allowed to connect devices yet: [allow it](#allow-it-to-connect-devices-once), then choose the line again. |
-| It worked yesterday and macOS asks again | Control Center is allowed for 24 hours only. In System Settings › Privacy & Security › System & App Protection Override, set it to **At Any Time** for SoundSplit. |
 | It can't connect the speaker | Connect both once by hand in Control Center: first the speaker under Sound, then the TV under Screen Mirroring. From then on SoundSplit can move the sound. |
 | The icon isn't there | In full screen, move the pointer to the top of the screen. On a Mac with a camera notch, other icons may hide it: close some of them. |
 | The sound is a little early or late | Sound and picture travel separately, and SoundSplit doesn't correct that. Some receiver apps have a delay setting. |
@@ -106,7 +108,7 @@ Still wrong? [Open an issue](https://github.com/hoahoang627/soundsplit/issues) a
 | macOS asks for | Why |
 |---|---|
 | Local Network | To list the AirPlay devices you can choose from. |
-| Control of Control Center | To press its AirPlay buttons: macOS has no other way for an app to connect an AirPlay device. From macOS 27.3 you can allow just this one app; before, macOS has one permission for all apps, and SoundSplit still uses only Control Center. Moving the sound between connected devices doesn't need it. |
+| Control of Control Center | To press its AirPlay buttons: macOS has no other way for an app to connect an AirPlay device. macOS gives this for all apps at once; SoundSplit uses only Control Center. Moving the sound between connected devices doesn't need it. |
 | An administrator's password | Only when you choose Restart AirPlay…. macOS asks for it itself; SoundSplit never sees it. |
 
 SoundSplit collects nothing and sends nothing anywhere.
