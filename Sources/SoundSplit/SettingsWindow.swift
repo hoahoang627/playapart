@@ -94,7 +94,11 @@ final class SettingsWindow {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))   // the devices answer meanwhile
         guard let view = window.contentView else { return false }
         view.layoutSubtreeIfNeeded()
-        guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+        let sharp = 2, size = view.bounds.size   // pixels a point, as on a Retina screen
+        guard let picture = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * sharp, pixelsHigh: Int(size.height) * sharp,
+                                             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return false }
+        picture.size = size
         view.cacheDisplay(in: view.bounds, to: picture)
         return (try? picture.representation(using: .png, properties: [:])?.write(to: file)) != nil
     }
