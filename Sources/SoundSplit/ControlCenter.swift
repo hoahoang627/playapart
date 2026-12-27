@@ -4,8 +4,7 @@ import AppKit
 import SoundSplitCore
 
 struct ControlCenter {
-    private static let menuBarProcess = "MenuBarAgent", panelProcess = "ControlCenter"
-    private static let icon = "com.apple.menuextra.controlcenter"
+    private static let toggleAction = "AXToggleUI"        // Control Center's own; opens it without the menu bar icon
     private static let customAction = "Name:"             // an opener's one custom action shows its page; its words follow the Mac's language
     private static let deepest = 30                       // levels of the control tree looked at
     private static let answerSeconds: Float = 2           // how long one question to it may take
@@ -13,10 +12,6 @@ struct ControlCenter {
     private static let settle: UInt32 = 1_200_000         // µs for the panel to open or a page to slide in
     private static let look: UInt32 = 1_000_000           // µs between looks at a list that is filling
     private static let levelsUpToDetails = 2              // the details action sits on the control or just above it
-
-    static func allowed(asking: Bool) -> Bool {
-        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: asking] as CFDictionary)
-    }
 
     enum Finding {
         case found(Control, AXUIElement)
@@ -38,22 +33,20 @@ struct ControlCenter {
             case .openPage:
                 guard shown.contains(where: { page.openers.contains($0.control.identifier) && showDetails($0.element) }) else { return .lost }
                 usleep(settle)
-            case .clickMenuBarIcon: looksOnPage = 0; clickIcon(); usleep(settle)
+            case .openOrClose: looksOnPage = 0; toggle(); usleep(settle)
             }
         }
         return .lost
     }
     /// The result says nothing useful: macOS may answer "cannot complete" for a press that worked. See what it did instead.
     static func press(_ element: AXUIElement) { _ = AXUIElementPerformAction(element, kAXPressAction as CFString) }
-    static func close() { if isOpen { clickIcon() } }
+    static func close() { if isOpen { toggle() } }
 
-    private static var isOpen: Bool { app(panelProcess).map { children($0).contains { text($0, kAXRoleAttribute) == kAXWindowRole } } ?? false }
-    private static func clickIcon() {
-        guard let menuBar = app(menuBarProcess) else { return }
-        if let found = first(in: menuBar, where: { text($0, kAXIdentifierAttribute) == icon && actions($0).contains(kAXPressAction) }) { press(found) }
-    }
+    private static var isOpen: Bool { app().map { children($0).contains { text($0, kAXRoleAttribute) == kAXWindowRole } } ?? false }
+    /// Opens it, or closes it when it is open. The answer says "not supported" even when it worked: see isOpen instead.
+    private static func toggle() { if let panel = app() { _ = AXUIElementPerformAction(panel, toggleAction as CFString) } }
     private static func controls() -> [(control: Control, element: AXUIElement)] {
-        guard let panel = app(panelProcess) else { return [] }
+        guard let panel = app() else { return [] }
         var found: [(Control, AXUIElement)] = []
         walk(panel) { element in
             let identifier = text(element, kAXIdentifierAttribute)
@@ -77,9 +70,8 @@ struct ControlCenter {
         return false
     }
 
-    private static func app(_ process: String) -> AXUIElement? {
-        guard let running = NSWorkspace.shared.runningApplications.first(where: { $0.executableURL?.lastPathComponent == process }) else { return nil }
-        return AXUIElementCreateApplication(running.processIdentifier)
+    private static func app() -> AXUIElement? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Permission.controlCenter).first.map { AXUIElementCreateApplication($0.processIdentifier) }
     }
     private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var found: CFTypeRef?
@@ -97,10 +89,5 @@ struct ControlCenter {
         guard depth < deepest else { return true }
         for child in children(element) where !walk(child, depth: depth + 1, visit) { return false }
         return true
-    }
-    private static func first(in root: AXUIElement, where matches: (AXUIElement) -> Bool) -> AXUIElement? {
-        var found: AXUIElement?
-        walk(root) { if matches($0) { found = $0; return false }; return true }
-        return found
     }
 }

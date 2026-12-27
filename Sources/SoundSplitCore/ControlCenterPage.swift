@@ -42,7 +42,7 @@ public enum Page: Equatable {
     }
 }
 
-public enum Move: Equatable { case ready, openPage, clickMenuBarIcon, wait, giveUp }
+public enum Move: Equatable { case ready, openPage, openOrClose, wait, giveUp }
 
 /// Looks a page's device list may take to fill before the device counts as not there.
 public let mostLooksOnPage = 10
@@ -51,5 +51,5 @@ public func nextMove(to page: Page, seeing controls: [Control], looksOnPage: Int
     if controls.contains(where: page.isTarget) { return .ready }
     if controls.contains(where: { $0.identifier.hasPrefix(page.mark) }) { return looksOnPage < mostLooksOnPage ? .wait : .giveUp }
     if controls.contains(where: { page.openers.contains($0.identifier) }) { return .openPage }
-    return .clickMenuBarIcon
+    return .openOrClose
 }

@@ -2,12 +2,12 @@
 import AppKit
 import SoundSplitCore
 
-enum Option { static let status = "--status", look = "--look", devices = "--devices", go = "--go", choose = "--choose", login = "--login", drawSettings = "--draw-settings", prefix = "--" }
+enum Option { static let status = "--status", look = "--look", devices = "--devices", permission = "--permission", go = "--go", choose = "--choose", login = "--login", drawSettings = "--draw-settings", prefix = "--" }
 enum Target { static let speaker = "speaker", screen = "screen" }
 enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
 let goals: [String: Goal] = [Target.speaker: .soundOnSpeaker, Target.screen: .soundOnScreen]
-let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.choose) <sound device> <picture device> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off)]"
+let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.choose) <sound device> <picture device> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off)]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
 
@@ -24,6 +24,7 @@ case Option.devices:
     let nearby = NearbyDevices(); var names: Set<String> = []
     nearby.start { names = $0 }; RunLoop.main.run(until: Date().addingTimeInterval(searchSeconds))
     offered(nearby: names, chosen: nil, thisMac: nil).forEach { print($0) }; exit(ExitCode.done)
+case Option.permission: print(Permission.isGiven ? Texts.permissionGiven : Texts.permissionMissing); exit(Permission.isGiven ? ExitCode.done : ExitCode.failed)
 case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
 case Option.go where values.count == 1 && goals[values[0]] != nil:
     let director = chosen(), outcome = director.run(goals[values[0]]!) { print($0) }

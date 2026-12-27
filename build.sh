@@ -1,11 +1,11 @@
 #!/bin/sh
 # Builds .build/SoundSplit.app and .build/SoundSplit.zip; installs nothing.
 # Signed with SIGN_IDENTITY when set, else with this Mac's "Apple Development" certificate, else ad hoc. With an ad hoc
-# signature macOS forgets the Accessibility permission at every rebuild.
+# signature macOS forgets the permission to press Control Center's buttons at every rebuild.
 # UNIVERSAL=1: for Apple silicon and Intel (needs Xcode, not only its command line tools). --version: prints the version.
 set -eu
 cd "$(dirname "$0")"
-APP_NAME=SoundSplit; BUNDLE_ID=com.hoahoang.soundsplit; VERSION=1.0.0; OLDEST_MACOS=14.0
+APP_NAME=SoundSplit; BUNDLE_ID=com.hoahoang.soundsplit; VERSION=1.0.1; OLDEST_MACOS=14.0
 DEVELOPMENT_CERTIFICATE="Apple Development"; AD_HOC=-
 APP=".build/$APP_NAME.app"
 if [ "${1:-}" = "--version" ]; then echo "$VERSION"; exit 0; fi

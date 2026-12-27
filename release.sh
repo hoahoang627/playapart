@@ -6,11 +6,14 @@ set -eu
 cd "$(dirname "$0")"
 APP_NAME=SoundSplit; BUNDLE_ID=com.hoahoang.soundsplit; DEVELOPMENT_CERTIFICATE="Apple Development"
 REPOSITORY=hoahoang627/soundsplit; BRANCH=main; CHECK=test
+# .releases is hidden on purpose: Finder would otherwise offer its copies of the app next to the installed one.
 NOTARY_TRIES=30; NOTARY_PAUSE=20        # Apple's check: seconds to minutes
-VERSION=$(./build.sh --version); TAG="v$VERSION"; OUT="releases/$VERSION"; ARCHIVE="$OUT/$APP_NAME.xcarchive"
+VERSION=$(./build.sh --version); TAG="v$VERSION"
 fail() { echo "release: $1" >&2; exit 1; }
 
 TRY=0; [ "${1:-}" = "--try" ] && TRY=1
+OUT=".releases/$VERSION"; [ "$TRY" = 0 ] || OUT=".releases/try"   # a try never replaces the files of a published version
+ARCHIVE="$OUT/$APP_NAME.xcarchive"
 [ -z "$(git status --porcelain)" ] || fail "commit your changes first"
 if [ "$TRY" = 0 ]; then
   git fetch -q origin "$BRANCH" --tags
@@ -28,7 +31,7 @@ TEAM=$(git config --get release.team || true)
 UNIVERSAL=1 SIGN_IDENTITY=- ./build.sh
 rm -rf "$OUT"; mkdir -p "$ARCHIVE/Products/Applications" "$ARCHIVE/dSYMs"
 ditto ".build/$APP_NAME.app" "$ARCHIVE/Products/Applications/$APP_NAME.app"
-ditto ".build/$APP_NAME.dSYM" "$ARCHIVE/dSYMs/$APP_NAME.app.dSYM"   # stays here, to read crash reports with
+ditto ".build/$APP_NAME.dSYM" "$ARCHIVE/dSYMs/$APP_NAME.app.dSYM"
 PLIST_HEAD='<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'
 cat > "$ARCHIVE/Info.plist" <<PLIST
 $PLIST_HEAD
@@ -72,6 +75,9 @@ spctl --assess --type execute "$APP" || fail "macOS would refuse this app"
 [ "$(lipo -archs "$APP/Contents/MacOS/$APP_NAME" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ] || fail "not built for both kinds of Mac"
 ditto -c -k --keepParent "$APP" "$OUT/$APP_NAME.zip"
 (cd "$OUT" && shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256")
+# Kept: the zip with its checksum, the log, and the symbols to read crash reports with.
+mv "$ARCHIVE/dSYMs/$APP_NAME.app.dSYM" "$OUT/$APP_NAME.dSYM"
+rm -rf "$ARCHIVE" "$OUT/notarized" "$OUT/uploaded" "$OUT/upload.plist"
 echo "ready: $OUT/$APP_NAME.zip"
 [ "$TRY" = 0 ] || exit 0
 # GitHub makes the tag together with the release, so that a failure leaves nothing half done.
