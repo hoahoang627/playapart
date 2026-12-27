@@ -44,24 +44,13 @@ Without an Apple developer certificate on your Mac the app is signed for this Ma
 
 ## Use
 
-1. Turn on your AirPlay TV and your AirPlay speaker, on the same network as the Mac.
-2. Open SoundSplit. The first time, its Settings window opens by itself; later, click the speaker icon in the menu bar and choose **Settings…**. macOS may ask to let SoundSplit find devices on your network: allow it.
-3. Choose the speaker under **Sound on** and the TV under **Picture on**. Your choice is saved at once.
-4. If you like, switch on **Open SoundSplit when the Mac starts**.
-5. Click the icon and choose **Sound on …, picture on …**. **Sound and picture on …** brings the sound back to the TV.
+1. Turn on your AirPlay TV and speaker, and open SoundSplit.
+2. In **Settings**, choose the speaker under **Sound on** and the TV under **Picture on**.
+3. Click the speaker icon in the menu bar and choose **Sound on …, picture on …**.
 
-If a device isn't in the lists: check that it is on and on the same network, and that SoundSplit is allowed under System Settings › Privacy & Security › Local Network.
-
-**The first time, and whenever the sound device has dropped off the Mac's list, the picture goes dark for a moment** while both are connected. macOS then also asks for the Accessibility permission (System Settings › Privacy & Security › Accessibility). SoundSplit needs it to press Control Center's AirPlay buttons, because macOS has no other way for an app to connect an AirPlay device. It reads and presses only those. Moving the sound between devices that are already connected needs no permission.
+The **[user guide](docs/guide.md)** has every step with a picture, starting with the Mac, using a phone as the speaker, and what to do when there is no sound.
 
 SoundSplit collects nothing and sends nothing anywhere.
-
-## If there is no sound
-
-- **"The Mac's AirPlay is stuck"**: the Mac holds on to a dead connection, for example after the receiver restarted while it was playing. Choose **Settings…**, then **Restart AirPlay…**, wait a few seconds and choose your sound device again. macOS asks for an administrator's password, which SoundSplit never sees, and the picture drops for a moment. The same from Terminal: `sudo killall -9 AirPlayXPCHelper`.
-- **A phone as the sound device**: don't change the receiver app's settings while it plays.
-- **Nothing happens after choosing a device that wasn't connected**: connect both once by hand in Control Center, the sound device first and the TV second. From then on SoundSplit can move the sound. Please report it as an issue.
-- Sound and picture travel separately, so the sound can be slightly early or late. SoundSplit doesn't correct that.
 
 ## Test
 
