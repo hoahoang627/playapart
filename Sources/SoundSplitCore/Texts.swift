@@ -43,6 +43,18 @@ public enum Texts {
     }
 }
 
+/// How AirPlay devices announce themselves. Also in Info.plist's NSBonjourServices (build.sh).
+public enum AirPlayService: String, CaseIterable {
+    case airplay = "_airplay._tcp"
+    case sound = "_raop._tcp"        // the only one of speakers from before AirPlay 2; its names are "<id>@<name>"
+    private static let idEnd: Character = "@"
+
+    public func deviceName(announced: String) -> String {
+        guard self == .sound, let end = announced.firstIndex(of: Self.idEnd) else { return announced }
+        return String(announced[announced.index(after: end)...])
+    }
+}
+
 /// The devices to offer: those on the network now and the one already chosen, by name, without this Mac itself.
 public func offered(nearby: Set<String>, chosen: String?, thisMac: String?) -> [String] {
     var names = nearby

@@ -140,3 +140,12 @@ final class RecoveryTests: XCTestCase {
     }
     func testAFailedScreenIsNotTriedForEver() { XCTAssertEqual(recovery(from: .connectScreen, now: situation([phone]), screenWasOn: true), []) }
 }
+
+final class AirPlayServiceTests: XCTestCase {
+    func testAnOlderSpeakersNameLosesItsId() { XCTAssertEqual(AirPlayService.sound.deviceName(announced: "0123456789AB@" + choice.speaker), choice.speaker) }
+    func testAnAtSignInTheNameStays() {
+        let name = "Radio @ home"
+        XCTAssertEqual(AirPlayService.sound.deviceName(announced: "0123456789AB@" + name), name)
+        XCTAssertEqual(AirPlayService.airplay.deviceName(announced: name), name)
+    }
+}
