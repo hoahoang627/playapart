@@ -24,9 +24,9 @@ You need macOS 14 or later, on Apple silicon or Intel (Intel not tried yet). It 
 ### Download
 
 1. Download `SoundSplit.zip` from the [latest release](https://github.com/hoahoang627/soundsplit/releases/latest), open it, and move SoundSplit to your Applications folder.
-2. Open it. The download isn't notarized by Apple, so macOS refuses the first time. Go to System Settings › Privacy & Security, find the message about SoundSplit near the bottom, and choose **Open Anyway**. Do this only if you trust this project; you can also build it yourself, below.
+2. Open it. macOS asks once whether to open an app from the internet. The app is signed and checked by Apple (notarized).
 
-GitHub builds each release from the code in this repository. To check your download: `shasum -a 256 SoundSplit.zip` must match `SoundSplit.zip.sha256` in the release.
+To check your download: `shasum -a 256 SoundSplit.zip` must match `SoundSplit.zip.sha256` in the release.
 
 ### Build it yourself
 
