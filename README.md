@@ -19,7 +19,18 @@ So far it has been tried with one smart TV and one Android phone running an AirP
 
 ## Install
 
-You need macOS 14 or later and Xcode (or its command line tools). It was made and tried on macOS 27.3 only. Connecting devices depends on how Control Center is built, so on other versions that part may not work, and moving the sound between connected devices may not either.
+You need macOS 14 or later, on Apple silicon or Intel (Intel not tried yet). It was made and tried on macOS 27.3 only. Connecting devices depends on how Control Center is built, so on other versions that part may not work, and moving the sound between connected devices may not either.
+
+### Download
+
+1. Download `SoundSplit.zip` from the [latest release](https://github.com/hoahoang627/soundsplit/releases/latest), open it, and move SoundSplit to your Applications folder.
+2. Open it. The download isn't notarized by Apple, so macOS refuses the first time. Go to System Settings › Privacy & Security, find the message about SoundSplit near the bottom, and choose **Open Anyway**. Do this only if you trust this project; you can also build it yourself, below.
+
+GitHub builds each release from the code in this repository. To check your download: `shasum -a 256 SoundSplit.zip` must match `SoundSplit.zip.sha256` in the release.
+
+### Build it yourself
+
+You need Xcode or its command line tools.
 
 ```sh
 git clone https://github.com/hoahoang627/soundsplit.git

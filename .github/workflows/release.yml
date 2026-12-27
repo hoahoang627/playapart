@@ -1,0 +1,39 @@
+# Pushing a tag such as v1.0.0 tests, builds and publishes that version.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The tag is the app's version
+        run: test "$GITHUB_REF_NAME" = "v$(./build.sh --version)"
+      - name: Unit tests
+        run: ./test.sh
+      - name: Build for Apple silicon and Intel
+        run: UNIVERSAL=1 SIGN_IDENTITY=- ./build.sh
+      - name: Check the app
+        run: |
+          app=.build/SoundSplit.app
+          test "$(lipo -archs $app/Contents/MacOS/SoundSplit | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64"
+          codesign --verify --strict $app
+          cd .build && shasum -a 256 SoundSplit.zip > SoundSplit.zip.sha256
+      - name: Keep the symbols for crash reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoundSplit.dSYM
+          path: .build/SoundSplit.dSYM
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" .build/SoundSplit.zip .build/SoundSplit.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "SoundSplit ${GITHUB_REF_NAME#v}" --generate-notes
