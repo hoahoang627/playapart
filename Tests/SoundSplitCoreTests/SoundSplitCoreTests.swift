@@ -149,3 +149,16 @@ final class AirPlayServiceTests: XCTestCase {
         XCTAssertEqual(AirPlayService.airplay.deviceName(announced: name), name)
     }
 }
+
+final class SettingsTextsTests: XCTestCase {
+    func testTheAdviceFollowsTheChoice() {
+        let saved = Texts.advice(speaker: choice.speaker, screen: choice.screen), same = Texts.advice(speaker: choice.screen, screen: choice.screen)
+        let missing = Texts.advice(speaker: "", screen: choice.screen)
+        XCTAssertEqual(Set([saved, same, missing]).count, 3)
+        XCTAssertEqual(Texts.advice(speaker: "", screen: ""), missing, "nothing chosen twice isn't one device chosen twice")
+        XCTAssertEqual(Texts.advice(speaker: choice.speaker, screen: ""), missing)
+    }
+    func testEveryRestartResultHasItsNote() {
+        XCTAssertEqual(Set([ResetResult.restarted, .cancelled, .failed].map(Texts.note)).count, 3)
+    }
+}

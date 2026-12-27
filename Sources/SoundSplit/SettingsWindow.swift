@@ -1,0 +1,95 @@
+// The Settings window: the two devices, opening with the Mac, and restarting AirPlay. Every change is saved at once.
+import AppKit
+import SoundSplitCore
+import SwiftUI
+
+final class SettingsModel: ObservableObject {
+    @Published private(set) var speaker = Settings.speaker ?? ""
+    @Published private(set) var screen = Settings.screen ?? ""
+    @Published private(set) var opensAtLogin = LoginItem.isOn
+    @Published private(set) var restarting = false
+    @Published private(set) var restartNote: String?
+    @Published private var nearby: Set<String> = []
+    private let devices = NearbyDevices()
+    private let changed: () -> Void
+    private let thisMac = Host.current().localizedName
+
+    init(changed: @escaping () -> Void) { self.changed = changed }
+
+    func opened() {
+        opensAtLogin = LoginItem.isOn; restartNote = nil
+        devices.start { [weak self] in self?.nearby = $0 }
+    }
+    func names(with chosen: String) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
+    func choose(speaker name: String) { speaker = name; Settings.speaker = name; changed() }
+    func choose(screen name: String) { screen = name; Settings.screen = name; changed() }
+    func openAtLogin(_ on: Bool) { opensAtLogin = LoginItem.set(on) }
+    func restartAirPlay() {
+        restarting = true; restartNote = nil
+        AirPlayReset.run { [weak self] in self?.restarting = false; self?.restartNote = Texts.note($0) }
+    }
+}
+
+struct SettingsView: View {
+    private static let width = 480.0
+    @ObservedObject var model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section {
+                devicePicker(Texts.speakerLabel, model.speaker, model.choose(speaker:))
+                devicePicker(Texts.screenLabel, model.screen, model.choose(screen:))
+            } footer: {
+                explanation(Texts.advice(speaker: model.speaker, screen: model.screen))
+            }
+            Section {
+                Toggle(Texts.openAtLogin, isOn: Binding(get: { model.opensAtLogin }, set: model.openAtLogin))
+            }
+            Section {
+                LabeledContent(Texts.restartLabel) { Button(Texts.restartButton, action: model.restartAirPlay).disabled(model.restarting) }
+            } footer: {
+                explanation(model.restartNote ?? Texts.restartExplained)
+            }
+        }
+        .formStyle(.grouped).frame(width: Self.width).fixedSize(horizontal: false, vertical: true)
+    }
+    private func explanation(_ text: String) -> some View {
+        Text(text).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func devicePicker(_ label: String, _ chosen: String, _ choose: @escaping (String) -> Void) -> some View {
+        Picker(label, selection: Binding(get: { chosen }, set: choose)) {
+            if chosen.isEmpty { Text(Texts.chooseDevice).tag("") }
+            ForEach(model.names(with: chosen), id: \.self) { Text($0).tag($0) }
+        }
+    }
+}
+
+final class SettingsWindow {
+    private let model: SettingsModel
+    private lazy var window: NSWindow = {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+        window.title = Texts.settingsTitle
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }()
+
+    init(changed: @escaping () -> Void) { model = SettingsModel(changed: changed) }
+    func show() {
+        model.opened()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+    #if DEBUG
+    func draw(to file: URL, after seconds: Double) -> Bool {
+        model.opened()
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))   // the devices answer meanwhile
+        guard let view = window.contentView else { return false }
+        view.layoutSubtreeIfNeeded()
+        guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+        view.cacheDisplay(in: view.bounds, to: picture)
+        return (try? picture.representation(using: .png, properties: [:])?.write(to: file)) != nil
+    }
+    #endif
+}

@@ -10,14 +10,20 @@ public enum Outcome: Equatable {
     case lost                 // Control Center doesn't look as expected
 }
 
+public enum ResetResult { case restarted, cancelled, failed }
+
 public enum Texts {
-    public static let resetCommand = "sudo killall -9 AirPlayXPCHelper"
-    public static let chooseBoth = "Choose where the sound and the picture go"
-    public static let speakerMenu = "Sound device"
-    public static let screenMenu = "Picture device"
-    public static let searching = "Looking for AirPlay devices…"
-    public static let openAtLogin = "Open at login"
-    public static let copyReset = "Copy the reset command"
+    public static let chooseBoth = "Choose your TV and your speaker in Settings"
+    public static let settings = "Settings…"
+    public static let settingsTitle = "SoundSplit Settings"
+    public static let speakerLabel = "Sound on"
+    public static let screenLabel = "Picture on"
+    public static let chooseDevice = "Choose…"
+    public static let openAtLogin = "Open SoundSplit when the Mac starts"
+    public static let restartLabel = "If there is no sound"
+    public static let restartButton = "Restart AirPlay…"
+    public static let restartExplained = "Restarts the Mac's AirPlay when a connection is stuck. The picture stops for a moment, and macOS asks for your password."
+    public static let restartPrompt = "SoundSplit wants to restart the Mac's AirPlay."
     public static let quit = "Quit SoundSplit"
     public static let working = "Connecting…"
     private static let noOutput = "none"
@@ -38,7 +44,23 @@ public enum Texts {
         case .notFound(let name): return "“\(name)” isn't in the Mac's list. Is it on, and on the same network?"
         case .notConnected(let name): return "The Mac couldn't connect to “\(name)”. Try again"
         case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
-        case .stuck: return "The Mac's AirPlay is stuck. Run the reset command in Terminal, then try again"
+        case .stuck: return "The Mac's AirPlay is stuck. Choose Settings, then Restart AirPlay, and try again"
+        }
+    }
+}
+
+extension Texts {
+    /// Under the two device choices.
+    public static func advice(speaker: String, screen: String) -> String {
+        if Choice(speaker: Optional(speaker), screen: Optional(screen)) != nil { return "Saved. Click the icon in the menu bar to connect them." }
+        if !speaker.isEmpty, speaker == screen { return "Choose two different devices." }
+        return "Any AirPlay TV and AirPlay speaker on your network. Not in the list? Check that it is on, and that SoundSplit is allowed under System Settings › Privacy & Security › Local Network."
+    }
+    public static func note(_ result: ResetResult) -> String {
+        switch result {
+        case .restarted: return "AirPlay restarted. Wait a few seconds, then click the icon in the menu bar to connect again."
+        case .cancelled: return "Nothing was restarted."
+        case .failed: return "AirPlay couldn't be restarted. Restart the Mac instead."
         }
     }
 }

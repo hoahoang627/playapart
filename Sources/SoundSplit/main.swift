@@ -2,11 +2,12 @@
 import AppKit
 import SoundSplitCore
 
-enum Option { static let status = "--status", look = "--look", devices = "--devices", go = "--go", choose = "--choose", prefix = "--" }
+enum Option { static let status = "--status", look = "--look", devices = "--devices", go = "--go", choose = "--choose", login = "--login", drawSettings = "--draw-settings", prefix = "--" }
 enum Target { static let speaker = "speaker", screen = "screen" }
+enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
 let goals: [String: Goal] = [Target.speaker: .soundOnSpeaker, Target.screen: .soundOnScreen]
-let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.choose) <sound device> <picture device>]"
+let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.choose) <sound device> <picture device> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off)]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
 
@@ -20,15 +21,23 @@ case Option.status:
     let now = chosen().now
     print(Texts.state(now)); print(Texts.soundOnSpeaker(now)); exit(ExitCode.done)
 case Option.devices:
-    let nearby = NearbyDevices()
-    nearby.start(); RunLoop.main.run(until: Date().addingTimeInterval(searchSeconds))
-    offered(nearby: nearby.names, chosen: nil, thisMac: nil).forEach { print($0) }; exit(ExitCode.done)
+    let nearby = NearbyDevices(); var names: Set<String> = []
+    nearby.start { names = $0 }; RunLoop.main.run(until: Date().addingTimeInterval(searchSeconds))
+    offered(nearby: names, chosen: nil, thisMac: nil).forEach { print($0) }; exit(ExitCode.done)
 case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
 case Option.go where values.count == 1 && goals[values[0]] != nil:
     let director = chosen(), outcome = director.run(goals[values[0]]!) { print($0) }
     print(Texts.message(outcome) ?? "done"); print(Texts.state(director.now)); exit(outcome == .done ? ExitCode.done : ExitCode.failed)
 case Option.choose where values.count == 2:
     Settings.speaker = values[0]; Settings.screen = values[1]; print(Texts.state(chosen().now)); exit(ExitCode.done)
+case Option.login where values == [Switch.on] || values == [Switch.off]:
+    let wanted = values == [Switch.on], isOn = LoginItem.set(wanted)
+    print("\(Texts.openAtLogin): \(isOn ? Switch.on : Switch.off)"); exit(isOn == wanted ? ExitCode.done : ExitCode.failed)
+#if DEBUG
+case Option.drawSettings where values.count == 1:   // a picture of the Settings window, without showing it
+    _ = NSApplication.shared
+    exit(SettingsWindow(changed: {}).draw(to: URL(fileURLWithPath: values[0]), after: searchSeconds) ? ExitCode.done : ExitCode.failed)
+#endif
 case let unknown? where unknown.hasPrefix(Option.prefix): fputs(usage + "\n", stderr); exit(ExitCode.usage)
 default:
     let app = NSApplication.shared

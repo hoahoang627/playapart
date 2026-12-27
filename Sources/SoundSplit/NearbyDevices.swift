@@ -6,15 +6,20 @@ import SoundSplitCore
 final class NearbyDevices {
     private let browsers = AirPlayService.allCases.map { ($0, NWBrowser(for: .bonjour(type: $0.rawValue, domain: nil), using: .tcp)) }
     private var found: [AirPlayService: Set<String>] = [:]   // main queue only
-    var names: Set<String> { found.values.reduce(into: []) { $0.formUnion($1) } }
+    private var started = false
 
-    func start() {
+    /// Tells the names on the main queue, now and at every change.
+    func start(_ changed: @escaping (Set<String>) -> Void) {
+        guard !started else { return }
+        started = true
         for (service, browser) in browsers {
             browser.browseResultsChangedHandler = { [weak self] results, _ in
-                self?.found[service] = Set(results.compactMap {
+                guard let self else { return }
+                self.found[service] = Set(results.compactMap {
                     if case .service(let name, _, _, _) = $0.endpoint { return service.deviceName(announced: name) }
                     return nil
                 })
+                changed(self.found.values.reduce(into: []) { $0.formUnion($1) })
             }
             browser.start(queue: .main)
         }
