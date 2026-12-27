@@ -62,7 +62,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             let result = director.run(goal)
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result; self.refresh()
-                if result != .done { self.item.button?.performClick(nil) }   // shows the message
+                if result == .needsPermission { self.settings.askPermission() }
+                else if result != .done { self.item.button?.performClick(nil) }   // shows the message
             }
         }
     }

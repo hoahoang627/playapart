@@ -56,7 +56,7 @@ final class StepsTests: XCTestCase {
 }
 
 final class ControlCenterTests: XCTestCase {
-    func testClosedIsOpened() { XCTAssertEqual(nextMove(to: soundPage, seeing: [], looksOnPage: 0), .clickMenuBarIcon) }
+    func testClosedIsOpened() { XCTAssertEqual(nextMove(to: soundPage, seeing: [], looksOnPage: 0), .openOrClose) }
     func testFirstPageLeadsToTheDetails() {
         XCTAssertEqual(nextMove(to: soundPage, seeing: [airplayButton, mirroringButton], looksOnPage: 0), .openPage)
         XCTAssertEqual(nextMove(to: soundPage, seeing: [volumeSlider], looksOnPage: 0), .openPage)
@@ -78,7 +78,7 @@ final class ControlCenterTests: XCTestCase {
         XCTAssertFalse(soundPage.isTarget(Control(title: phoneSwitch.title, identifier: phoneSwitch.identifier, isSwitch: false, isOn: false)))
         XCTAssertFalse(mirroringPage.isTarget(Control(title: tvSwitch.title, identifier: tvSwitch.identifier, isSwitch: false, isOn: false)))
     }
-    func testTheOtherPageIsClosed() { XCTAssertEqual(nextMove(to: mirroringPage, seeing: [volumeSlider, phoneSwitch], looksOnPage: 0), .clickMenuBarIcon) }
+    func testTheOtherPageIsClosed() { XCTAssertEqual(nextMove(to: mirroringPage, seeing: [volumeSlider, phoneSwitch], looksOnPage: 0), .openOrClose) }
     func testStopMirroringIsNeverTheTarget() { XCTAssertFalse(mirroringPage.isTarget(stopButton)) }
 }
 
@@ -164,6 +164,11 @@ final class SettingsTextsTests: XCTestCase {
         XCTAssertEqual(resetResult(status: failed, said: "execution error: No matching processes were found (1)"), .restarted)
         XCTAssertEqual(resetResult(status: failed, said: "execution error: User canceled. (-128)"), .cancelled)
         XCTAssertEqual(resetResult(status: failed, said: "execution error: something else (1)"), .failed)
+    }
+    func testThePermissionLineSaysWhereYouAre() {
+        let given = Texts.permission(given: true, asked: false), waiting = Texts.permission(given: false, asked: true), notAsked = Texts.permission(given: false, asked: false)
+        XCTAssertEqual(Set([given, waiting, notAsked]).count, 3)
+        XCTAssertEqual(Texts.permission(given: true, asked: true), given)
     }
     func testEveryRestartResultHasItsNote() {
         XCTAssertEqual(Set([ResetResult.restarted, .cancelled, .failed].map(Texts.note)).count, 3)

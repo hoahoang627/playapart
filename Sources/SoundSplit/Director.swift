@@ -15,7 +15,7 @@ struct Director {
     func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
         let before = now, plan = steps(to: goal, from: before)
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
-        if usesControlCenter, !ControlCenter.allowed(asking: true) { return .needsPermission }
+        if usesControlCenter, !Permission.isGiven { return .needsPermission }
         defer { if usesControlCenter { ControlCenter.close() } }
         for step in plan {
             log("\(step)")
@@ -29,7 +29,7 @@ struct Director {
     }
     /// Opens both pages and says what is offered; presses no device.
     func look(log: (String) -> Void) {
-        guard ControlCenter.allowed(asking: false) else { log("no accessibility permission"); return }
+        guard Permission.isGiven else { log("no accessibility permission"); return }
         for page in [Page.sound(device: choice.speaker), .screenMirroring(device: choice.screen)] {
             log("\(page): " + describe(ControlCenter.find(on: page)))
         }

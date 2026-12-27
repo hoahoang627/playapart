@@ -8,12 +8,16 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var speaker = Settings.speaker ?? ""
     @Published private(set) var screen = Settings.screen ?? ""
     @Published private(set) var opensAtLogin = LoginItem.isOn
+    @Published private(set) var permitted = Permission.isGiven
+    @Published private(set) var askedPermission = false
     @Published private(set) var loginRefused = false
     @Published private(set) var restarting = false
     @Published var connecting = false               // the menu's steps are running
     @Published private(set) var restartNote: String?
     @Published private var nearby: Set<String> = []
+    private static let permissionPause = 1.0        // s between looks at the permission while the window is open
     private let devices = NearbyDevices()
+    private var permissionTimer: Timer?
     private let changed: () -> Void
     private let thisMac = SCDynamicStoreCopyComputerName(nil, nil) as String?   // Host.current() can wait on name lookups
 
@@ -22,6 +26,18 @@ final class SettingsModel: ObservableObject {
     func opened() {
         opensAtLogin = LoginItem.isOn; loginRefused = false; restartNote = nil
         devices.start { [weak self] in self?.nearby = $0 }
+        permitted = Permission.isGiven; askedPermission = false
+        permissionTimer?.invalidate()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: Self.permissionPause, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let now = Permission.isGiven
+            if now != self.permitted { self.permitted = now; if now { self.changed() } }
+        }
+    }
+    func closed() { permissionTimer?.invalidate(); permissionTimer = nil }
+    func askPermission() {
+        // macOS shows its question once. After that only its Settings page helps.
+        if askedPermission { Permission.openSettings() } else { askedPermission = true; Permission.ask() }
     }
     func names(with chosen: String) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
     func choose(speaker name: String) { speaker = name; Settings.speaker = name; changed() }
@@ -44,6 +60,14 @@ struct SettingsView: View {
                 devicePicker(Texts.screenLabel, model.screen, model.choose(screen:))
             } footer: {
                 explanation(Texts.advice(speaker: model.speaker, screen: model.screen))
+            }
+            Section {
+                LabeledContent(Texts.permissionLabel) {
+                    if model.permitted { Label(Texts.permissionGiven, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                    else { Button(Texts.permissionButton, action: model.askPermission) }
+                }
+            } footer: {
+                explanation(Texts.permission(given: model.permitted, asked: model.askedPermission))
             }
             Section {
                 Toggle(Texts.openAtLogin, isOn: Binding(get: { model.opensAtLogin }, set: model.openAtLogin))
@@ -69,13 +93,14 @@ struct SettingsView: View {
     }
 }
 
-final class SettingsWindow {
+final class SettingsWindow: NSObject, NSWindowDelegate {
     private let model: SettingsModel
     private lazy var window: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
         window.title = Texts.settingsTitle
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.center()
         return window
     }()
@@ -83,6 +108,8 @@ final class SettingsWindow {
     init(changed: @escaping () -> Void) { model = SettingsModel(changed: changed) }
     var isRestarting: Bool { model.restarting }
     func connecting(_ now: Bool) { model.connecting = now }
+    func windowWillClose(_ notification: Notification) { model.closed() }
+    func askPermission() { show(); model.askPermission() }
     func show() {
         model.opened()
         NSApp.activate(ignoringOtherApps: true)
