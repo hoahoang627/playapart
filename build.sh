@@ -2,15 +2,20 @@
 # Builds .build/SoundSplit.app and .build/SoundSplit.zip; installs nothing.
 # Signed with SIGN_IDENTITY when set, else with this Mac's "Apple Development" certificate, else ad hoc. With an ad hoc
 # signature macOS forgets the Accessibility permission at every rebuild.
+# UNIVERSAL=1: for Apple silicon and Intel (needs Xcode, not only its command line tools). --version: prints the version.
 set -eu
 cd "$(dirname "$0")"
 APP_NAME=SoundSplit; BUNDLE_ID=com.hoahoang.soundsplit; VERSION=1.0.0; OLDEST_MACOS=14.0
 DEVELOPMENT_CERTIFICATE="Apple Development"; AD_HOC=-
 APP=".build/$APP_NAME.app"
-swift build -c release
-rm -rf "$APP" ".build/$APP_NAME.zip"
+if [ "${1:-}" = "--version" ]; then echo "$VERSION"; exit 0; fi
+if [ "${UNIVERSAL:-0}" = 1 ]; then ARCHS="--arch arm64 --arch x86_64"; else ARCHS=""; fi
+swift build -c release $ARCHS
+BUILT=$(swift build -c release $ARCHS --show-bin-path)
+rm -rf "$APP" ".build/$APP_NAME.zip" ".build/$APP_NAME.dSYM"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp ".build/release/$APP_NAME" "$APP/Contents/MacOS/"
+cp "$BUILT/$APP_NAME" "$APP/Contents/MacOS/"
+dsymutil "$BUILT/$APP_NAME" -o ".build/$APP_NAME.dSYM" 2>/dev/null   # to read crash reports with; not part of the app
 strip -x "$APP/Contents/MacOS/$APP_NAME"
 cp LICENSE "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -26,7 +31,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>LSMinimumSystemVersion</key><string>$OLDEST_MACOS</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>SoundSplit looks for the AirPlay devices you can send sound and picture to.</string>
-<key>NSBonjourServices</key><array><string>_airplay._tcp</string></array>
+<key>NSBonjourServices</key><array><string>_airplay._tcp</string><string>_raop._tcp</string></array>
 </dict></plist>
 PLIST
 plutil -lint "$APP/Contents/Info.plist" > /dev/null

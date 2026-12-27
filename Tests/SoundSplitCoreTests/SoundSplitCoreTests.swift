@@ -140,3 +140,32 @@ final class RecoveryTests: XCTestCase {
     }
     func testAFailedScreenIsNotTriedForEver() { XCTAssertEqual(recovery(from: .connectScreen, now: situation([phone]), screenWasOn: true), []) }
 }
+
+final class AirPlayServiceTests: XCTestCase {
+    func testAnOlderSpeakersNameLosesItsId() { XCTAssertEqual(AirPlayService.sound.deviceName(announced: "0123456789AB@" + choice.speaker), choice.speaker) }
+    func testAnAtSignInTheNameStays() {
+        let name = "Radio @ home"
+        XCTAssertEqual(AirPlayService.sound.deviceName(announced: "0123456789AB@" + name), name)
+        XCTAssertEqual(AirPlayService.airplay.deviceName(announced: name), name)
+    }
+}
+
+final class SettingsTextsTests: XCTestCase {
+    func testTheAdviceFollowsTheChoice() {
+        let saved = Texts.advice(speaker: choice.speaker, screen: choice.screen), same = Texts.advice(speaker: choice.screen, screen: choice.screen)
+        let missing = Texts.advice(speaker: "", screen: choice.screen)
+        XCTAssertEqual(Set([saved, same, missing]).count, 3)
+        XCTAssertEqual(Texts.advice(speaker: "", screen: ""), missing, "nothing chosen twice isn't one device chosen twice")
+        XCTAssertEqual(Texts.advice(speaker: choice.speaker, screen: ""), missing)
+    }
+    func testWhatTheRestartCommandAnswered() {
+        let failed: Int32 = 1
+        XCTAssertEqual(resetResult(status: 0, said: ""), .restarted)
+        XCTAssertEqual(resetResult(status: failed, said: "execution error: No matching processes were found (1)"), .restarted)
+        XCTAssertEqual(resetResult(status: failed, said: "execution error: User canceled. (-128)"), .cancelled)
+        XCTAssertEqual(resetResult(status: failed, said: "execution error: something else (1)"), .failed)
+    }
+    func testEveryRestartResultHasItsNote() {
+        XCTAssertEqual(Set([ResetResult.restarted, .cancelled, .failed].map(Texts.note)).count, 3)
+    }
+}
