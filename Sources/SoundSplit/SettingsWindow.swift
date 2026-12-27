@@ -2,28 +2,31 @@
 import AppKit
 import SoundSplitCore
 import SwiftUI
+import SystemConfiguration
 
 final class SettingsModel: ObservableObject {
     @Published private(set) var speaker = Settings.speaker ?? ""
     @Published private(set) var screen = Settings.screen ?? ""
     @Published private(set) var opensAtLogin = LoginItem.isOn
+    @Published private(set) var loginRefused = false
     @Published private(set) var restarting = false
+    @Published var connecting = false               // the menu's steps are running
     @Published private(set) var restartNote: String?
     @Published private var nearby: Set<String> = []
     private let devices = NearbyDevices()
     private let changed: () -> Void
-    private let thisMac = Host.current().localizedName
+    private let thisMac = SCDynamicStoreCopyComputerName(nil, nil) as String?   // Host.current() can wait on name lookups
 
     init(changed: @escaping () -> Void) { self.changed = changed }
 
     func opened() {
-        opensAtLogin = LoginItem.isOn; restartNote = nil
+        opensAtLogin = LoginItem.isOn; loginRefused = false; restartNote = nil
         devices.start { [weak self] in self?.nearby = $0 }
     }
     func names(with chosen: String) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
     func choose(speaker name: String) { speaker = name; Settings.speaker = name; changed() }
     func choose(screen name: String) { screen = name; Settings.screen = name; changed() }
-    func openAtLogin(_ on: Bool) { opensAtLogin = LoginItem.set(on) }
+    func openAtLogin(_ on: Bool) { opensAtLogin = LoginItem.set(on); loginRefused = on && !opensAtLogin }
     func restartAirPlay() {
         restarting = true; restartNote = nil
         AirPlayReset.run { [weak self] in self?.restarting = false; self?.restartNote = Texts.note($0) }
@@ -44,9 +47,11 @@ struct SettingsView: View {
             }
             Section {
                 Toggle(Texts.openAtLogin, isOn: Binding(get: { model.opensAtLogin }, set: model.openAtLogin))
+            } footer: {
+                if model.loginRefused { explanation(Texts.loginRefused) }
             }
             Section {
-                LabeledContent(Texts.restartLabel) { Button(Texts.restartButton, action: model.restartAirPlay).disabled(model.restarting) }
+                LabeledContent(Texts.restartLabel) { Button(Texts.restartButton, action: model.restartAirPlay).disabled(model.restarting || model.connecting) }
             } footer: {
                 explanation(model.restartNote ?? Texts.restartExplained)
             }
@@ -76,6 +81,8 @@ final class SettingsWindow {
     }()
 
     init(changed: @escaping () -> Void) { model = SettingsModel(changed: changed) }
+    var isRestarting: Bool { model.restarting }
+    func connecting(_ now: Bool) { model.connecting = now }
     func show() {
         model.opened()
         NSApp.activate(ignoringOtherApps: true)

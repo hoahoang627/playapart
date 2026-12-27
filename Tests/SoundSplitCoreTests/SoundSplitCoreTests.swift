@@ -158,6 +158,13 @@ final class SettingsTextsTests: XCTestCase {
         XCTAssertEqual(Texts.advice(speaker: "", screen: ""), missing, "nothing chosen twice isn't one device chosen twice")
         XCTAssertEqual(Texts.advice(speaker: choice.speaker, screen: ""), missing)
     }
+    func testWhatTheRestartCommandAnswered() {
+        let failed: Int32 = 1
+        XCTAssertEqual(resetResult(status: 0, said: ""), .restarted)
+        XCTAssertEqual(resetResult(status: failed, said: "execution error: No matching processes were found (1)"), .restarted)
+        XCTAssertEqual(resetResult(status: failed, said: "execution error: User canceled. (-128)"), .cancelled)
+        XCTAssertEqual(resetResult(status: failed, said: "execution error: something else (1)"), .failed)
+    }
     func testEveryRestartResultHasItsNote() {
         XCTAssertEqual(Set([ResetResult.restarted, .cancelled, .failed].map(Texts.note)).count, 3)
     }

@@ -4,7 +4,7 @@ import Foundation
 import SoundSplitCore
 
 enum AirPlayReset {
-    private static let runner = "/usr/bin/osascript", cancelled = "-128"   // AppleScript's number for "the person cancelled"
+    private static let runner = "/usr/bin/osascript"
     private static let script = "do shell script \"/usr/bin/killall -9 AirPlayXPCHelper\" with prompt \"\(Texts.restartPrompt)\" with administrator privileges"
 
     /// Runs off the main thread and answers on it.
@@ -18,7 +18,7 @@ enum AirPlayReset {
             if (try? process.run()) != nil {
                 let said = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 process.waitUntilExit()
-                result = process.terminationStatus == 0 ? .restarted : said.contains(cancelled) ? .cancelled : .failed
+                result = resetResult(status: process.terminationStatus, said: said)
             }
             DispatchQueue.main.async { answer(result) }
         }

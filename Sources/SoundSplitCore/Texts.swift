@@ -12,6 +12,14 @@ public enum Outcome: Equatable {
 
 public enum ResetResult { case restarted, cancelled, failed }
 
+private let personCancelled = "-128"              // AppleScript's number for it
+private let wasNotRunning = "No matching processes" // killall's words: macOS starts the service again when it is needed
+
+public func resetResult(status: Int32, said: String) -> ResetResult {
+    if status == 0 || said.contains(wasNotRunning) { return .restarted }
+    return said.contains(personCancelled) ? .cancelled : .failed
+}
+
 public enum Texts {
     public static let chooseBoth = "Choose your TV and your speaker in Settings"
     public static let settings = "Settings…"
@@ -20,6 +28,7 @@ public enum Texts {
     public static let screenLabel = "Picture on"
     public static let chooseDevice = "Choose…"
     public static let openAtLogin = "Open SoundSplit when the Mac starts"
+    public static let loginRefused = "macOS didn't allow it. Switch on SoundSplit in System Settings › General › Login Items."
     public static let restartLabel = "If there is no sound"
     public static let restartButton = "Restart AirPlay…"
     public static let restartExplained = "Restarts the Mac's AirPlay when a connection is stuck. The picture stops for a moment, and macOS asks for your password."

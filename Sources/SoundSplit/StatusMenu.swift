@@ -56,12 +56,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         item.button?.setAccessibilityTitle(Self.appName)
     }
     private func start(_ goal: Goal) {
-        guard !working, let director else { return }
-        working = true; showIcon()
+        guard !working, !settings.isRestarting, let director else { return }
+        working = true; settings.connecting(true); showIcon()
         worker.async {
             let result = director.run(goal)
             DispatchQueue.main.async {
-                self.working = false; self.outcome = result; self.refresh()
+                self.working = false; self.settings.connecting(false); self.outcome = result; self.refresh()
                 if result != .done { self.item.button?.performClick(nil) }   // shows the message
             }
         }
