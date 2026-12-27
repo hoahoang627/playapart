@@ -165,12 +165,35 @@ final class SettingsTextsTests: XCTestCase {
         XCTAssertEqual(resetResult(status: failed, said: "execution error: User canceled. (-128)"), .cancelled)
         XCTAssertEqual(resetResult(status: failed, said: "execution error: something else (1)"), .failed)
     }
-    func testThePermissionLineSaysWhereYouAre() {
-        let given = Texts.permission(given: true, asked: false), waiting = Texts.permission(given: false, asked: true), notAsked = Texts.permission(given: false, asked: false)
-        XCTAssertEqual(Set([given, waiting, notAsked]).count, 3)
-        XCTAssertEqual(Texts.permission(given: true, asked: true), given)
-    }
     func testEveryRestartResultHasItsNote() {
         XCTAssertEqual(Set([ResetResult.restarted, .cancelled, .failed].map(Texts.note)).count, 3)
+    }
+}
+
+/// The menu did nothing on macOS 27.3 (2026-12-27): SoundSplit waited for a question macOS no longer shows, and named a page that isn't there.
+final class PermissionTests: XCTestCase {
+    private let page = "System & App Protection Override", oldPage = "Accessibility"
+
+    func testWithoutAQuestionTheSettingsPageIsOpened() {
+        XCTAssertEqual(permissionRoute(knowsSingleApps: true), .settingsPage)
+        XCTAssertEqual(permissionRoute(knowsSingleApps: false), .question)
+    }
+    func testAMenuChoiceWithoutPermissionLeadsToAsking() {
+        XCTAssertEqual(reaction(to: .needsPermission), .askForPermission)
+        XCTAssertEqual(reaction(to: .done), .nothing)
+        for problem in [Outcome.notFound(choice.screen), .notConnected(choice.screen), .stuck, .lost] { XCTAssertEqual(reaction(to: problem), .showMessage) }
+    }
+    func testTheStepsNameThePageAndTheSmallerChoice() {
+        let steps = Texts.permission(given: false, asked: true, route: .settingsPage)
+        XCTAssertTrue(steps.contains(page)); XCTAssertTrue(steps.contains("Choose Apps")); XCTAssertTrue(steps.contains("Control Center"))
+        XCTAssertFalse(steps.contains(oldPage))
+        XCTAssertFalse(Texts.message(.needsPermission)!.contains(oldPage))
+    }
+    func testTheLineSaysWhereYouAre() {
+        for route in [PermissionRoute.question, .settingsPage] {
+            let given = Texts.permission(given: true, asked: true, route: route)
+            XCTAssertEqual(given, Texts.permission(given: true, asked: false, route: route))
+            XCTAssertEqual(Set([given, Texts.permission(given: false, asked: true, route: route), Texts.permission(given: false, asked: false, route: route)]).count, 3)
+        }
     }
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds .build/SoundSplit.app and .build/SoundSplit.zip; installs nothing.
 # Signed with SIGN_IDENTITY when set, else with this Mac's "Apple Development" certificate, else ad hoc. With an ad hoc
-# signature macOS forgets the Accessibility permission at every rebuild.
+# signature macOS forgets the permission to press Control Center's buttons at every rebuild.
 # UNIVERSAL=1: for Apple silicon and Intel (needs Xcode, not only its command line tools). --version: prints the version.
 set -eu
 cd "$(dirname "$0")"

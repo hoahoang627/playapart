@@ -31,6 +31,7 @@ public enum Texts {
     public static let loginRefused = "macOS didn't allow it. Switch on SoundSplit in System Settings › General › Login Items."
     public static let permissionLabel = "Connect AirPlay devices"
     public static let permissionGiven = "Allowed"
+    public static let permissionMissing = "Not allowed"
     public static let permissionButton = "Allow…"
     public static let restartLabel = "If there is no sound"
     public static let restartButton = "Restart AirPlay…"
@@ -63,11 +64,21 @@ public enum Texts {
 
 extension Texts {
     /// Under the permission. "asked": the person has pressed the button already.
-    public static func permission(given: Bool, asked: Bool) -> String {
+    public static func permission(given: Bool, asked: Bool, route: PermissionRoute) -> String {
         if given { return "SoundSplit may press the AirPlay buttons in Control Center." }
-        if asked { return "Allow SoundSplit to control Control Center, at any time. Then come back here: this line changes by itself." }
-        return "macOS lets an app connect AirPlay devices only by pressing Control Center's buttons, and asks you first. SoundSplit uses nothing else."
+        guard asked else { return "macOS lets an app connect AirPlay devices only by pressing Control Center's buttons, and only when you allow it. SoundSplit uses nothing else." }
+        switch route {
+        case .question: return "Switch on SoundSplit in the list macOS shows. Then come back here: this line changes by itself."
+        case .settingsPage: return permissionSteps
+        }
     }
+    private static let permissionSteps = """
+        In the page that opened, System & App Protection Override:
+        1. Click + and choose SoundSplit.
+        2. Choose “Choose Apps”, not “Override System Protections”.
+        3. Click + again, press Command-Shift-G, paste with Command-V and press Return: SoundSplit has copied where Control Center is.
+        4. Allow it At Any Time. Then come back here: this line changes by itself.
+        """
     /// Under the two device choices.
     public static func advice(speaker: String, screen: String) -> String {
         if Choice(speaker: Optional(speaker), screen: Optional(screen)) != nil { return "Saved. Click the icon in the menu bar to connect them." }

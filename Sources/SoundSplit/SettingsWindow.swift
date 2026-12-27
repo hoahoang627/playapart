@@ -36,8 +36,9 @@ final class SettingsModel: ObservableObject {
     }
     func closed() { permissionTimer?.invalidate(); permissionTimer = nil }
     func askPermission() {
-        // macOS shows its question once. After that only its Settings page helps.
-        if askedPermission { Permission.openSettings() } else { askedPermission = true; Permission.ask() }
+        // A question is shown once at most. After that only the page in System Settings helps.
+        if askedPermission, Permission.route == .question { Permission.openSettings() } else { Permission.ask() }
+        askedPermission = true
     }
     func names(with chosen: String) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
     func choose(speaker name: String) { speaker = name; Settings.speaker = name; changed() }
@@ -67,7 +68,7 @@ struct SettingsView: View {
                     else { Button(Texts.permissionButton, action: model.askPermission) }
                 }
             } footer: {
-                explanation(Texts.permission(given: model.permitted, asked: model.askedPermission))
+                explanation(Texts.permission(given: model.permitted, asked: model.askedPermission, route: Permission.route))
             }
             Section {
                 Toggle(Texts.openAtLogin, isOn: Binding(get: { model.opensAtLogin }, set: model.openAtLogin))

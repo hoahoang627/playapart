@@ -40,13 +40,14 @@ cd soundsplit
 
 This runs the tests, builds the app, puts it in `~/Applications` and opens it. `./install.sh --remove` takes it off again; switch off **Open SoundSplit when the Mac starts** in its Settings first.
 
-Without an Apple developer certificate on your Mac the app is signed for this Mac only, and macOS asks for the Accessibility permission again after every new install.
+Without an Apple developer certificate on your Mac the app is signed for this Mac only, and macOS forgets the permission to connect devices after every new install.
 
 ## Use
 
 1. Turn on your AirPlay TV and speaker, and open SoundSplit.
 2. In **Settings**, choose the speaker under **Sound on** and the TV under **Picture on**.
-3. Click the speaker icon in the menu bar and choose **Sound on …, picture on …**.
+3. Click **Allow…** and follow the steps, so that SoundSplit may connect the devices. On macOS 27.3 and later you add it by hand, for Control Center only.
+4. Click the speaker icon in the menu bar and choose **Sound on …, picture on …**.
 
 The **[user guide](docs/guide.md)** has every step with a picture, starting with the Mac, using a phone as the speaker, and what to do when there is no sound.
 
@@ -70,7 +71,11 @@ $APP --go screen    # both on the picture device
 $APP --login on     # open with the Mac; off: don't
 ```
 
-Started from Terminal, these use Terminal's Accessibility permission.
+Started from Terminal, these use Terminal's permission, not SoundSplit's own. This one starts the app as a click does and says whether it is allowed itself:
+
+```sh
+./test-permission.sh
+```
 
 Tried with real devices for version 1.0.0: moving the sound both ways, and reconnecting the TV. Not yet tried from start to end: connecting a sound device that is missing from the Mac's list, the messages for a stuck connection, and restarting AirPlay from Settings (the same command from Terminal did help).
 
