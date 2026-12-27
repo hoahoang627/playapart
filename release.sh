@@ -19,7 +19,9 @@ if [ "$TRY" = 0 ]; then
   passed=$(gh api "repos/$REPOSITORY/commits/$(git rev-parse HEAD)/check-runs" --jq "[.check_runs[] | select(.name == \"$CHECK\" and .conclusion == \"success\")] | length")
   [ "$passed" -gt 0 ] || fail "GitHub's tests haven't passed on this commit (yet)"
 fi
-TEAM=$(security find-certificate -c "$DEVELOPMENT_CERTIFICATE" -p | openssl x509 -noout -subject -nameopt multiline | awk -F' = ' '/organizationalUnitName/ { print $2 }')
+# The team: "git config release.team <id>" in this clone, else the one of this Mac's development certificate.
+TEAM=$(git config --get release.team || true)
+[ -n "$TEAM" ] || TEAM=$(security find-certificate -c "$DEVELOPMENT_CERTIFICATE" -p | openssl x509 -noout -subject -nameopt multiline | awk -F' = ' '/organizationalUnitName/ { print $2 }')
 [ -n "$TEAM" ] || fail "no $DEVELOPMENT_CERTIFICATE certificate: sign in under Xcode › Settings › Accounts"
 
 ./test.sh
@@ -64,6 +66,7 @@ done
 
 APP="$OUT/notarized/$APP_NAME.app"
 codesign --verify --strict "$APP"
+codesign -dv "$APP" 2>&1 | grep -qx "TeamIdentifier=$TEAM" || fail "signed by another team than $TEAM"
 xcrun stapler validate -q "$APP" || fail "the approval isn't attached to the app"
 spctl --assess --type execute "$APP" || fail "macOS would refuse this app"
 [ "$(lipo -archs "$APP/Contents/MacOS/$APP_NAME" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ] || fail "not built for both kinds of Mac"
@@ -71,6 +74,5 @@ ditto -c -k --keepParent "$APP" "$OUT/$APP_NAME.zip"
 (cd "$OUT" && shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256")
 echo "ready: $OUT/$APP_NAME.zip"
 [ "$TRY" = 0 ] || exit 0
-git tag -a "$TAG" -m "$APP_NAME $VERSION"
-git push -q origin "$TAG"
-gh release create "$TAG" "$OUT/$APP_NAME.zip" "$OUT/$APP_NAME.zip.sha256" --repo "$REPOSITORY" --verify-tag --title "$APP_NAME $VERSION" --generate-notes
+# GitHub makes the tag together with the release, so that a failure leaves nothing half done.
+gh release create "$TAG" "$OUT/$APP_NAME.zip" "$OUT/$APP_NAME.zip.sha256" --repo "$REPOSITORY" --target "$(git rev-parse HEAD)" --title "$APP_NAME $VERSION" --generate-notes
