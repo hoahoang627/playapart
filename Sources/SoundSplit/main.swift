@@ -1,0 +1,33 @@
+// No argument: the menu bar icon. For tests from Terminal: see usage; --look opens Control Center's pages but presses no device.
+import AppKit
+import SoundSplitCore
+
+enum Option { static let status = "--status", look = "--look", go = "--go", choose = "--choose", prefix = "--" }
+enum Target { static let speaker = "speaker", screen = "screen" }
+enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
+let goals: [String: Goal] = [Target.speaker: .soundOnSpeaker, Target.screen: .soundOnScreen]
+let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.choose) <sound device> <picture device>]"
+let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
+
+func chosen() -> Director {
+    guard let choice = Settings.choice else { fputs(Texts.chooseBoth + "\n", stderr); exit(ExitCode.failed) }
+    return Director(choice: choice)
+}
+
+switch arguments.first {
+case Option.status:
+    let now = chosen().now
+    print(Texts.state(now)); print(Texts.soundOnSpeaker(now)); exit(ExitCode.done)
+case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
+case Option.go where values.count == 1 && goals[values[0]] != nil:
+    let director = chosen(), outcome = director.run(goals[values[0]]!) { print($0) }
+    print(Texts.message(outcome) ?? "done"); print(Texts.state(director.now)); exit(outcome == .done ? ExitCode.done : ExitCode.failed)
+case Option.choose where values.count == 2:
+    Settings.speaker = values[0]; Settings.screen = values[1]; print(Texts.state(chosen().now)); exit(ExitCode.done)
+case let unknown? where unknown.hasPrefix(Option.prefix): fputs(usage + "\n", stderr); exit(ExitCode.usage)
+default:
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let menu = StatusMenu()
+    withExtendedLifetime(menu) { app.run() }
+}
