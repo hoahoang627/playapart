@@ -33,9 +33,13 @@ Without an Apple developer certificate on your Mac the app is signed for this Ma
 
 ## Use
 
-1. Click the speaker icon in the menu bar.
-2. Under **Sound device** and **Picture device**, choose your AirPlay speaker and your AirPlay TV. macOS may ask to let SoundSplit find devices on your network: allow it.
-3. Choose **Sound on …, picture on …**.
+1. Turn on your AirPlay TV and your AirPlay speaker, on the same network as the Mac.
+2. Click the speaker icon in the menu bar. macOS may ask to let SoundSplit find devices on your network: allow it.
+3. Point at **Sound device** and choose the speaker, then at **Picture device** and choose the TV. SoundSplit remembers both; change them the same way at any time.
+4. Click the icon again and choose **Sound on …, picture on …**. **Sound and picture on …** brings the sound back to the TV.
+5. If you like, choose **Open at login**.
+
+If a device isn't in the lists: check that it is on and on the same network, and that SoundSplit is allowed under System Settings › Privacy & Security › Local Network.
 
 **The first time, and whenever the sound device has dropped off the Mac's list, the picture goes dark for a moment** while both are connected. macOS then also asks for the Accessibility permission (System Settings › Privacy & Security › Accessibility). SoundSplit needs it to press Control Center's AirPlay buttons, because macOS has no other way for an app to connect an AirPlay device. It reads and presses only those. Moving the sound between devices that are already connected needs no permission.
 
@@ -59,6 +63,7 @@ The unit tests cover the rules (`Sources/SoundSplitCore`) and need no AirPlay de
 ```sh
 APP=~/Applications/SoundSplit.app/Contents/MacOS/SoundSplit
 $APP --status       # where sound and picture are now
+$APP --devices      # the AirPlay devices on the network
 $APP --look         # opens Control Center's pages and says what it finds; presses no device
 $APP --go speaker   # sound on the sound device, picture on the picture device
 $APP --go screen    # both on the picture device
