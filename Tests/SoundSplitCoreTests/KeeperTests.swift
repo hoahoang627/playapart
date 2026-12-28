@@ -15,11 +15,11 @@ final class KeeperTests: XCTestCase {
     private func see(_ now: Situation, clicked: Bool = false, after seconds: Double) -> Care {
         keeper.see(now, personAtControls: clicked, at: start.addingTimeInterval(seconds))
     }
-    override func setUp() { keeper = Keeper(); XCTAssertEqual(see(split, after: 0), .nothing) }
+    override func setUp() { keeper = Keeper(); keeper.reached(.soundOnSpeaker); XCTAssertEqual(see(split, after: 0), .nothing) }
 
     func testADroppedPictureComesBackAsItWas() {
         XCTAssertEqual(see(noScreen, after: 60), .reconnectScreen(.soundOnSpeaker))
-        keeper = Keeper(); _ = see(onScreen, after: 0)
+        keeper = Keeper(); keeper.reached(.soundOnScreen); _ = see(onScreen, after: 0)
         XCTAssertEqual(see(noScreen, after: 60), .reconnectScreen(.soundOnScreen))
     }
     func testAPictureStoppedByAPersonStaysOff() {
@@ -37,6 +37,21 @@ final class KeeperTests: XCTestCase {
     func testOneDropAsksOnce() {
         _ = see(noScreen, after: 60)
         XCTAssertEqual(see(noScreen, after: 61), .nothing)
+    }
+    func testAPictureSoundSplitDidNotConnectIsLeftAlone() {
+        keeper = Keeper(); _ = see(split, after: 0)
+        XCTAssertEqual(see(noScreen, after: 60), .nothing)
+    }
+    func testFollowedSoundIsMovedBackOnce() {
+        _ = see(noScreen, after: 60)
+        XCTAssertEqual(see(onScreen, after: 70), .moveSoundBack)
+        XCTAssertEqual(see(onScreen, after: 71), .nothing)
+    }
+    func testNotNowIsNotAskedAgainForThisConnection() {
+        keeper.decline(split); _ = see(split, after: 120)
+        XCTAssertFalse(keeper.shouldCheckSpeaker(split, isPlaying: false))
+        let again = Output(id: 9, name: speaker.name, uid: speaker.uid), renewed = Situation(outputs: [again, screen, mac], currentID: again.id, choice: choice)
+        XCTAssertTrue(keeper.shouldCheckSpeaker(renewed, isPlaying: false))
     }
     func testNothingIsConnectedThatWasNot() {
         keeper = Keeper()

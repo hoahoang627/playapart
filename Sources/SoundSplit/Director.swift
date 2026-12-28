@@ -20,7 +20,8 @@ struct Director {
         log("restarting AirPlay")
         guard AirPlayReset.restart() == .restarted else { return first }
         Thread.sleep(forTimeInterval: Self.restartSeconds)
-        return run(goal, log: log)
+        let second = run(goal, log: log)
+        return second == .stuck ? .stillStuck : second
     }
     func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
         let before = now, plan = steps(to: goal, from: before)

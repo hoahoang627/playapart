@@ -12,7 +12,9 @@ public enum Helper {
     public static let plist = service + ".plist"
     public static let app = "com.hoahoang.soundsplit"
     public static let command = "/usr/bin/killall", arguments = ["-9", "AirPlayXPCHelper"]   // a plain kill is ignored (2026-12-27)
-    public static let restSeconds = 10.0   // between two restarts, so that nobody can keep AirPlay down
+    /// Between two restarts. Any program of the person's can start SoundSplit and have it ask; so it can't do that in a loop
+    /// that leaves no time to connect (20 s, 2026-12-28).
+    public static let restSeconds = 60.0
 
     /// Only code with this identifier, signed by the same developer team. Nil without a team (a build signed ad hoc): then
     /// nobody may ask. The team comes from a signature; anything but letters and digits would change the rule's meaning.

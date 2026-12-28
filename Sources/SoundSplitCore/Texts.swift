@@ -7,6 +7,7 @@ public enum Outcome: Equatable {
     case notFound(String)     // the device wasn't offered in Control Center
     case notConnected(String) // chosen, but macOS didn't connect it in time
     case stuck                // connected by name, but macOS can't start sound on it
+    case stillStuck           // the same after AirPlay was restarted
     case lost                 // Control Center doesn't look as expected
 }
 
@@ -37,7 +38,7 @@ public enum Texts {
     public static let restartButton = "Restart AirPlay…"
     public static let restartExplained = "Restarts the Mac's AirPlay when a connection is stuck. The picture stops for a moment. The menu does this by itself when it is needed."
     public static let keepLabel = "Keep them connected"
-    public static let keepExplained = "Reconnects a picture that drops, once and only if the TV says it is on, and moves the sound back to your speaker when macOS takes it along to the TV. What you change yourself stays as you leave it."
+    public static let keepExplained = "Reconnects a picture that drops, once and only if the TV says it is on, and moves the sound back to your speaker when macOS takes it along to the TV. What you change in Control Center stays as you leave it."
     public static let helperLabel = "Restart AirPlay without a password"
     public static let repair = "Repair", notNow = "Not Now"
     public static let repairExplained = "SoundSplit can restart the Mac's AirPlay and connect everything again. The picture goes dark for about 20 seconds."
@@ -64,6 +65,7 @@ public enum Texts {
         case .notConnected(let name): return "The Mac couldn't connect to “\(name)”. Try again"
         case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
         case .stuck: return "The Mac's AirPlay is stuck. Choose the line again to restart it"
+        case .stillStuck: return "AirPlay is still stuck. Switch the speaker off and on, or restart the Mac"
         }
     }
 }

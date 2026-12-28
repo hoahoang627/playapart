@@ -87,13 +87,15 @@ struct SettingsView: View {
             } footer: {
                 explanation(model.restartNote ?? Texts.restartExplained)
             }
-            Section {
-                LabeledContent(Texts.helperLabel) {
-                    if model.helperAllowed { Label(Texts.permissionGiven, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                    else { Button(Texts.permissionButton, action: model.askHelper) }
+            if AdminHelper.isPossible {
+                Section {
+                    LabeledContent(Texts.helperLabel) {
+                        if model.helperAllowed { Label(Texts.permissionGiven, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                        else { Button(Texts.permissionButton, action: model.askHelper) }
+                    }
+                } footer: {
+                    explanation(Texts.helper(allowed: model.helperAllowed, asked: model.helperAsked))
                 }
-            } footer: {
-                explanation(Texts.helper(allowed: model.helperAllowed, asked: model.helperAsked))
             }
         }
         .formStyle(.grouped).frame(width: Self.width).fixedSize(horizontal: false, vertical: true)

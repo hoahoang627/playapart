@@ -41,7 +41,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var mayRepair: Bool { Settings.keepsConnected && !working && !asking && !settings.isRestarting }
     private func keep(_ now: Situation, _ personAtControls: Bool) {
         guard Settings.keepsConnected else { return keeper.forget() }
-        guard !working, !settings.isRestarting else { return }
+        guard mayRepair else { return }
         switch keeper.see(now, personAtControls: personAtControls, at: Date()) {
         case .nothing: break
         case .moveSoundBack: start(.soundOnSpeaker, asked: false)
@@ -58,16 +58,19 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         reader.async {
             let now = director.now
             guard let speaker = now.speaker, keeper.shouldCheckSpeaker(now, isPlaying: AudioOutputs.isPlaying(speaker)), AudioOutputs.start(speaker) == .refused else { return }
-            DispatchQueue.main.async { if self.mayRepair { self.offerRepair(now.choice) } }
+            DispatchQueue.main.async { if self.mayRepair { self.offerRepair(now) } }
         }
     }
-    private func offerRepair(_ choice: Choice) {
-        asking = true; defer { asking = false }
+    private func offerRepair(_ now: Situation) {
+        guard mayRepair else { return }
+        asking = true
         let question = NSAlert()
-        question.messageText = Texts.deadSpeaker(choice.speaker); question.informativeText = Texts.repairExplained
+        question.messageText = Texts.deadSpeaker(now.choice.speaker); question.informativeText = Texts.repairExplained
         question.addButton(withTitle: Texts.repair); question.addButton(withTitle: Texts.notNow)
         NSApp.activate(ignoringOtherApps: true)
-        if question.runModal() == .alertFirstButtonReturn { asking = false; start(.soundOnSpeaker, asked: true) } else { keeper.forget() }
+        let isWanted = question.runModal() == .alertFirstButtonReturn
+        asking = false
+        if isWanted { start(.soundOnSpeaker, asked: true) } else { keeper.decline(now); refresh() }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -101,12 +104,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         guard !working, !settings.isRestarting, let director else { return }
         working = true; settings.connecting(true); showIcon()
         worker.async {
-            let result = asked ? director.runRepairing(goal) : director.run(goal)
+            let result = asked ? director.runRepairing(goal) : director.run(goal), after = director.now
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result
                 if result == .done { self.keeper.reached(goal) }
+                guard asked else { if result == .stuck { self.offerRepair(after) }; return self.refresh() }
                 self.refresh()
-                guard asked else { if result == .stuck { self.offerRepair(director.choice) }; return }
                 switch reaction(to: result) {
                 case .nothing: break
                 case .askForPermission: self.settings.askPermission()

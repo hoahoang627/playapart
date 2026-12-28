@@ -87,7 +87,7 @@ SoundSplit watches the connection in the background and repairs it:
 | The speaker's connection is dead (its name is there, but no sound comes) | Asks whether to repair it, because the picture goes dark for about 20 seconds. It looks every 2 minutes while nothing plays. |
 | macOS shows "Could not connect to" your speaker or TV after a try | Presses OK. |
 
-What you change yourself stays: stop the picture in Control Center or choose another sound device, and SoundSplit leaves it alone. To switch all of this off, switch off **Keep them connected** in Settings.
+What you change in Control Center stays: stop the picture there or choose another sound device, and SoundSplit leaves it alone. A picture you stop somewhere else, such as in System Settings › Displays, looks like a drop to SoundSplit and comes back once, if SoundSplit had connected it. To switch all of this off, switch off **Keep them connected** in Settings.
 
 ### Repair without a password, once
 
@@ -97,7 +97,7 @@ A dead connection only comes back when the Mac's AirPlay service restarts, and m
 2. System Settings opens at **Login Items & Extensions**. Switch on **SoundSplit** under **Background App Activity**. macOS asks for your password.
 3. The line in SoundSplit's Settings shows a green **Allowed**.
 
-The helper has administrator rights, so it is kept as small as possible: it can restart AirPlay and nothing else, and it answers only to SoundSplit from the same developer. macOS starts it when it is needed. An app you build yourself without an Apple developer certificate can't use it.
+The helper has administrator rights, so it is kept as small as possible: it can restart AirPlay and nothing else, at most once a minute, and it answers only to SoundSplit from the same developer. macOS starts it when it is needed. An app you build yourself without an Apple developer certificate can't use it.
 
 ## Start with the Mac
 
@@ -119,7 +119,7 @@ Don't change the receiver app's settings while it is playing: that can leave the
 | A device isn't in the lists | Check that it is on and on the same network. Check System Settings › Privacy & Security › **Local Network**: SoundSplit must be on. Then open Settings again. |
 | The right name, but no sound | Check the volume on the speaker and on the Mac. Then choose your menu line again: SoundSplit restarts AirPlay if the connection is dead. |
 | "The Mac's AirPlay is stuck" | Choose the line again and let SoundSplit restart AirPlay: the picture stops for about 20 seconds. If that doesn't help, restart the Mac. |
-| The picture comes back although I stopped it | Stop it once more: SoundSplit doesn't bring it back a second time within 2 minutes. Or switch off **Keep them connected**. |
+| The picture comes back although I stopped it | Stop it in Control Center, or stop it once more: SoundSplit doesn't bring it back a second time within 2 minutes. Or switch off **Keep them connected**. |
 | The TV went dark and stays dark | Choose **Sound and picture on** *TV*, or choose the TV in Control Center › Screen Mirroring. |
 | I choose a menu line and only the Settings window opens | SoundSplit isn't allowed to connect devices yet: [allow it](#allow-it-to-connect-devices-once), then choose the line again. |
 | It can't connect the speaker | Connect both once by hand in Control Center: first the speaker under Sound, then the TV under Screen Mirroring. From then on SoundSplit can move the sound. |

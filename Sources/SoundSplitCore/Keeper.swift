@@ -7,21 +7,26 @@ public enum Care: Equatable {
     case reconnectScreen(Goal)  // the picture dropped. Only when the screen is known to be switched on
 }
 
-/// Watches what is connected. What the person does counts as their wish: it is never undone.
+/// Watches what is connected. What the person does in Control Center counts as their wish and is not undone. A picture stopped
+/// elsewhere looks like a drop: it comes back once, and only if SoundSplit had connected it.
 public struct Keeper {
     public static let followSeconds = 10.0   // macOS moves the sound to a new screen within 1 s; later it was a person
     public static let againSeconds = 120.0   // a second drop this soon after a repair: somebody wants it off
     public private(set) var wanted: Goal?
+    private var isOurs = false        // SoundSplit's own steps reached what is connected now
+    private var declined: UInt32?     // the speaker output the person doesn't want repaired; a new connection has a new id
     private var hadScreen = false
     private var screenCame: Date?
     private var repaired: Date?
 
     public init() {}
     /// The Mac goes to sleep, or the person switched this off: what drops from here on is no accident.
-    public mutating func forget() { wanted = nil; hadScreen = false; screenCame = nil }
+    public mutating func forget() { wanted = nil; isOurs = false; hadScreen = false; screenCame = nil }
 
     /// SoundSplit's own steps have just reached this, for the person or for a repair.
-    public mutating func reached(_ goal: Goal) { wanted = goal; hadScreen = true; screenCame = nil }
+    public mutating func reached(_ goal: Goal) { wanted = goal; isOurs = true; declined = nil; hadScreen = true; screenCame = nil }
+    /// "Not Now": no second question about this connection.
+    public mutating func decline(_ now: Situation) { declined = now.speaker?.id }
 
     /// "personAtControls": Control Center is open, so the change was somebody's click.
     public mutating func see(_ now: Situation, personAtControls: Bool, at time: Date) -> Care {
@@ -29,7 +34,7 @@ public struct Keeper {
         defer { hadScreen = hasScreen }
         guard hasScreen else {
             guard hadScreen, let goal = wanted else { return .nothing }
-            if personAtControls || isWithin(Self.againSeconds, of: repaired, time) { wanted = nil; return .nothing }
+            if !isOurs || personAtControls || isWithin(Self.againSeconds, of: repaired, time) { wanted = nil; isOurs = false; return .nothing }
             repaired = time
             return .reconnectScreen(goal)
         }
@@ -37,7 +42,10 @@ public struct Keeper {
         switch now.place {
         case .speaker: wanted = .soundOnSpeaker
         case .screen:
-            if wanted == .soundOnSpeaker, now.speaker != nil, isWithin(Self.followSeconds, of: screenCame, time) { return .moveSoundBack }
+            if wanted == .soundOnSpeaker, now.speaker != nil, isWithin(Self.followSeconds, of: screenCame, time) {
+                screenCame = nil   // one try
+                return .moveSoundBack
+            }
             wanted = .soundOnScreen
         case .elsewhere: wanted = nil
         }
@@ -45,7 +53,7 @@ public struct Keeper {
     }
     /// Whether to look if the speaker still takes sound: a dead connection keeps its name in the list (found 2026-12-28).
     public func shouldCheckSpeaker(_ now: Situation, isPlaying: Bool) -> Bool {
-        wanted == .soundOnSpeaker && now.place == .speaker && now.screen != nil && !isPlaying
+        wanted == .soundOnSpeaker && now.place == .speaker && now.screen != nil && !isPlaying && now.speaker?.id != declined
     }
     private func isWithin(_ seconds: Double, of start: Date?, _ time: Date) -> Bool { start.map { time.timeIntervalSince($0) <= seconds } ?? false }
 }

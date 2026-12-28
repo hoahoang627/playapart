@@ -7,6 +7,14 @@ enum AdminHelper {
     private static let answerSeconds = 15.0
     private static var item: SMAppService { .daemon(plistName: Helper.plist) }
 
+    /// Not in a build signed ad hoc: its helper serves nobody.
+    static let isPossible: Bool = {
+        #if DEBUG
+        return true   // for the picture of the Settings window
+        #else
+        return Helper.ownTeam() != nil
+        #endif
+    }()
     static var isAllowed: Bool { item.status == .enabled }
     /// Registers it, and opens the page where the person allows it. macOS asks for their password there.
     static func ask() {
