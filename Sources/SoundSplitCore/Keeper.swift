@@ -34,7 +34,9 @@ public struct Keeper {
         defer { hadScreen = hasScreen }
         guard hasScreen else {
             guard hadScreen, let goal = wanted else { return .nothing }
-            if !isOurs || personAtControls || isWithin(Self.againSeconds, of: repaired, time) { wanted = nil; isOurs = false; return .nothing }
+            let wasOurs = isOurs
+            isOurs = false   // until the repair has reached it again
+            if !wasOurs || personAtControls || isWithin(Self.againSeconds, of: repaired, time) { wanted = nil; return .nothing }
             repaired = time
             return .reconnectScreen(goal)
         }

@@ -83,7 +83,7 @@ SoundSplit watches the connection in the background and repairs it:
 | What happens | What SoundSplit does |
 |---|---|
 | The TV connects and macOS takes the sound along to it | Moves the sound back to your speaker. |
-| The picture drops | Waits 10 seconds, asks the TV whether it is switched on, and connects it again. It tries once. **This works with Samsung TVs only**: others don't say whether they are on, and SoundSplit never risks turning on a TV you switched off. With those, choose your menu line again. |
+| The picture drops | If SoundSplit had connected it (you chose a menu line since SoundSplit started or the Mac woke up): waits 10 seconds, asks the TV whether it is switched on, and connects it again. It tries once. **This works with Samsung TVs only**: others don't say whether they are on, and SoundSplit never risks turning on a TV you switched off. With those, choose your menu line again. |
 | The speaker's connection is dead (its name is there, but no sound comes) | Asks whether to repair it, because the picture goes dark for about 20 seconds. It looks every 2 minutes while nothing plays. |
 | macOS shows "Could not connect to" your speaker or TV after a try | Presses OK. |
 

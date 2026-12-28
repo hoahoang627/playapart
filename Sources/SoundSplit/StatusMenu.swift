@@ -13,6 +13,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var working = false
     private var outcome = Outcome.done
     private var keeper = Keeper(), checks: Timer?, asking = false
+    private var choices = 0   // the person's; a newer one ends a repair that is still waiting
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
     private var director: Director? { Settings.choice.map(Director.init) }
@@ -46,9 +47,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         case .nothing: break
         case .moveSoundBack: start(.soundOnSpeaker, asked: false)
         case .reconnectScreen(let goal):
+            let choicesBefore = choices
             worker.asyncAfter(deadline: .now() + Self.switchOffSeconds) { [weak self] in
                 guard ScreenPower.isOn(now.choice.screen) == true else { return }   // off, or nobody knows: the person's click
-                DispatchQueue.main.async { if let self, self.mayRepair, self.situation?.screen == nil { self.start(goal, asked: false) } }
+                DispatchQueue.main.async { if let self, self.mayRepair, self.choices == choicesBefore, self.situation?.screen == nil { self.start(goal, asked: false) } }
             }
         }
     }
@@ -102,6 +104,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     /// "asked": the person's own click. Else a repair: it never restarts AirPlay and opens no window by itself.
     private func start(_ goal: Goal, asked: Bool) {
         guard !working, !settings.isRestarting, let director else { return }
+        if asked { choices += 1 }
         working = true; settings.connecting(true); showIcon()
         worker.async {
             let result = asked ? director.runRepairing(goal) : director.run(goal), after = director.now

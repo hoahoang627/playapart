@@ -27,11 +27,11 @@ final class KeeperTests: XCTestCase {
         XCTAssertEqual(see(noScreen, after: 61), .nothing)
     }
     func testASecondDropSoonAfterARepairIsLeftAlone() {
-        _ = see(noScreen, after: 60); _ = see(split, after: 70)
+        _ = see(noScreen, after: 60); keeper.reached(.soundOnSpeaker); _ = see(split, after: 70)
         XCTAssertEqual(see(noScreen, after: 60 + Keeper.againSeconds), .nothing)
     }
     func testALaterDropIsRepairedAgain() {
-        _ = see(noScreen, after: 60); _ = see(split, after: 70)
+        _ = see(noScreen, after: 60); keeper.reached(.soundOnSpeaker); _ = see(split, after: 70)
         XCTAssertEqual(see(noScreen, after: 61 + Keeper.againSeconds), .reconnectScreen(.soundOnSpeaker))
     }
     func testOneDropAsksOnce() {
@@ -41,6 +41,11 @@ final class KeeperTests: XCTestCase {
     func testAPictureSoundSplitDidNotConnectIsLeftAlone() {
         keeper = Keeper(); _ = see(split, after: 0)
         XCTAssertEqual(see(noScreen, after: 60), .nothing)
+    }
+    func testAPictureConnectedByHandAfterADropIsLeftAlone() {
+        XCTAssertEqual(see(noScreen, after: 60), .reconnectScreen(.soundOnSpeaker))   // the TV was off: nothing came back
+        _ = see(split, after: 1000)
+        XCTAssertEqual(see(noScreen, after: 2000), .nothing)
     }
     func testFollowedSoundIsMovedBackOnce() {
         _ = see(noScreen, after: 60)
