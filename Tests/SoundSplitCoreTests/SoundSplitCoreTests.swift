@@ -174,6 +174,7 @@ final class SettingsTextsTests: XCTestCase {
 final class PermissionTests: XCTestCase {
     private let oldPage = "Accessibility", guidePath = "../../docs/guide.md"
     private let macOSWords = "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable"
+    private let loginItemsWords = "/System/Library/ExtensionKit/Extensions/LoginItems.appex/Contents/Resources/Localizable.loctable"
     private let pageSince = "ACCESSIBILITY_ADD_BYPASS"   // a name only macOS 27.3 and later have
     private let words = ["ACCESSIBILITY": PermissionWords.page, "ACCESSIBILITY_ADD_BYPASS": PermissionWords.wholeMac, "ACCESSIBILITY_BYPASS_ALLOW": PermissionWords.confirm]
 
@@ -214,6 +215,13 @@ final class PermissionTests: XCTestCase {
               let all = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let english = all["en"] as? [String: Any], english[pageSince] != nil else { throw XCTSkip("this macOS doesn't have the page") }
         for (key, name) in words { XCTAssertEqual(english[key] as? String, name) }
+    }
+    func testTheHelpersPageAndListAreMacOSsOwn() throws {
+        let steps = Texts.helper(allowed: false, asked: true), guide = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(guidePath), encoding: .utf8)
+        for name in [PermissionWords.loginItems, PermissionWords.backgroundApps] { XCTAssertTrue(steps.contains(name), name); XCTAssertTrue(guide.contains("**\(name)**"), name) }
+        guard let data = FileManager.default.contents(atPath: loginItemsWords), let all = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let english = all["en"] as? [String: Any], english[PermissionWords.backgroundApps] != nil else { throw XCTSkip("this macOS names them differently") }
+        for name in [PermissionWords.loginItems, PermissionWords.backgroundApps] { XCTAssertEqual(english[name] as? String, name) }
     }
     func testTheLineSaysWhereYouAre() {
         for route in [PermissionRoute.question, .settingsPage] {

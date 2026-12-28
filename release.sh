@@ -4,7 +4,7 @@
 # (Xcode makes the signature and the upload: no password or key is stored here) and gh signed in to GitHub.
 set -eu
 cd "$(dirname "$0")"
-APP_NAME=SoundSplit; BUNDLE_ID=com.hoahoang.soundsplit; DEVELOPMENT_CERTIFICATE="Apple Development"
+APP_NAME=SoundSplit; HELPER_NAME=SoundSplitHelper; BUNDLE_ID=com.hoahoang.soundsplit; DEVELOPMENT_CERTIFICATE="Apple Development"
 REPOSITORY=hoahoang627/soundsplit; BRANCH=main; CHECK=test
 # .releases is hidden on purpose: Finder would otherwise offer its copies of the app next to the installed one.
 NOTARY_TRIES=30; NOTARY_PAUSE=20        # Apple's check: seconds to minutes
@@ -32,6 +32,7 @@ UNIVERSAL=1 SIGN_IDENTITY=- ./build.sh
 rm -rf "$OUT"; mkdir -p "$ARCHIVE/Products/Applications" "$ARCHIVE/dSYMs"
 ditto ".build/$APP_NAME.app" "$ARCHIVE/Products/Applications/$APP_NAME.app"
 ditto ".build/$APP_NAME.dSYM" "$ARCHIVE/dSYMs/$APP_NAME.app.dSYM"
+ditto ".build/$HELPER_NAME.dSYM" "$ARCHIVE/dSYMs/$HELPER_NAME.dSYM"
 PLIST_HEAD='<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'
 cat > "$ARCHIVE/Info.plist" <<PLIST
 $PLIST_HEAD
@@ -68,15 +69,21 @@ until rm -rf "$OUT/notarized" && xcodebuild -exportNotarizedApp -archivePath "$A
 done
 
 APP="$OUT/notarized/$APP_NAME.app"
-codesign --verify --strict "$APP"
-codesign -dv "$APP" 2>&1 | grep -qx "TeamIdentifier=$TEAM" || fail "signed by another team than $TEAM"
+codesign --verify --strict --deep "$APP"
+for signed in "$APP" "$APP/Contents/MacOS/$HELPER_NAME"; do
+  codesign -dv "$signed" 2>&1 | grep -qx "TeamIdentifier=$TEAM" || fail "$signed: signed by another team than $TEAM"
+  codesign -dv "$signed" 2>&1 | grep -q "flags=.*runtime" || fail "$signed: not hardened"
+done
+codesign -dv "$APP/Contents/MacOS/$HELPER_NAME" 2>&1 | grep -qx "Identifier=$BUNDLE_ID.helper" || fail "the helper has another name than the app trusts"
 xcrun stapler validate -q "$APP" || fail "the approval isn't attached to the app"
 spctl --assess --type execute "$APP" || fail "macOS would refuse this app"
-[ "$(lipo -archs "$APP/Contents/MacOS/$APP_NAME" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ] || fail "not built for both kinds of Mac"
+for name in "$APP_NAME" "$HELPER_NAME"; do
+  [ "$(lipo -archs "$APP/Contents/MacOS/$name" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ] || fail "$name: not built for both kinds of Mac"
+done
 ditto -c -k --keepParent "$APP" "$OUT/$APP_NAME.zip"
 (cd "$OUT" && shasum -a 256 "$APP_NAME.zip" > "$APP_NAME.zip.sha256")
 # Kept: the zip with its checksum, the log, and the symbols to read crash reports with.
-mv "$ARCHIVE/dSYMs/$APP_NAME.app.dSYM" "$OUT/$APP_NAME.dSYM"
+mv "$ARCHIVE/dSYMs/$APP_NAME.app.dSYM" "$OUT/$APP_NAME.dSYM"; mv "$ARCHIVE/dSYMs/$HELPER_NAME.dSYM" "$OUT/"
 rm -rf "$ARCHIVE" "$OUT/notarized" "$OUT/uploaded" "$OUT/upload.plist"
 echo "ready: $OUT/$APP_NAME.zip"
 [ "$TRY" = 0 ] || exit 0

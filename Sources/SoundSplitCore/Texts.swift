@@ -35,7 +35,13 @@ public enum Texts {
     public static let permissionButton = "Allow…"
     public static let restartLabel = "If there is no sound"
     public static let restartButton = "Restart AirPlay…"
-    public static let restartExplained = "Restarts the Mac's AirPlay when a connection is stuck. The picture stops for a moment, and macOS asks for your password."
+    public static let restartExplained = "Restarts the Mac's AirPlay when a connection is stuck. The picture stops for a moment. The menu does this by itself when it is needed."
+    public static let keepLabel = "Keep them connected"
+    public static let keepExplained = "Reconnects a picture that drops, once and only if the TV says it is on, and moves the sound back to your speaker when macOS takes it along to the TV. What you change yourself stays as you leave it."
+    public static let helperLabel = "Restart AirPlay without a password"
+    public static let repair = "Repair", notNow = "Not Now"
+    public static let repairExplained = "SoundSplit can restart the Mac's AirPlay and connect everything again. The picture goes dark for about 20 seconds."
+    public static func deadSpeaker(_ name: String) -> String { "No sound reaches “\(name)” any more" }
     public static let restartPrompt = "SoundSplit wants to restart the Mac's AirPlay."
     public static let quit = "Quit SoundSplit"
     public static let working = "Connecting…"
@@ -57,7 +63,7 @@ public enum Texts {
         case .notFound(let name): return "“\(name)” isn't in the Mac's list. Is it on, and on the same network?"
         case .notConnected(let name): return "The Mac couldn't connect to “\(name)”. Try again"
         case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
-        case .stuck: return "The Mac's AirPlay is stuck. Choose Settings, then Restart AirPlay, and try again"
+        case .stuck: return "The Mac's AirPlay is stuck. Choose the line again to restart it"
         }
     }
 }
@@ -65,8 +71,8 @@ public enum Texts {
 extension Texts {
     /// Under the permission. "asked": the person has pressed the button already.
     public static func permission(given: Bool, asked: Bool, route: PermissionRoute) -> String {
-        if given { return "SoundSplit may press the AirPlay buttons in Control Center." }
-        guard asked else { return "macOS lets an app connect AirPlay devices only by pressing Control Center's buttons, and only when you allow it. SoundSplit uses nothing else." }
+        if given { return "SoundSplit may press the AirPlay buttons in Control Center, and OK on macOS's messages about your two devices." }
+        guard asked else { return "macOS lets an app connect AirPlay devices only by pressing Control Center's buttons, and only when you allow it." }
         switch route {
         case .question: return "Switch on SoundSplit in the list macOS shows. Then come back here: this line changes by itself."
         case .settingsPage: return permissionSteps
@@ -78,8 +84,13 @@ extension Texts {
         2. Choose “\(PermissionWords.wholeMac)”.
         3. Confirm each warning, then click “\(PermissionWords.confirm)”.
         4. Come back here: this line changes by itself.
-        macOS warns you because this lets an app control the whole Mac. SoundSplit uses it only for the AirPlay buttons in Control Center.
+        macOS warns you because this lets an app control the whole Mac. SoundSplit uses it only for the AirPlay buttons in Control Center and for OK on macOS's messages about your two devices.
         """
+    public static func helper(allowed: Bool, asked: Bool) -> String {
+        if allowed { return "A small helper restarts AirPlay for SoundSplit. It can do nothing else." }
+        if asked { return "In the page that opened, \(PermissionWords.loginItems), switch on SoundSplit under \(PermissionWords.backgroundApps). macOS asks for your password once." }
+        return "Without it, macOS asks for your password each time AirPlay has to be restarted."
+    }
     /// Under the two device choices.
     public static func advice(speaker: String, screen: String) -> String {
         if Choice(speaker: Optional(speaker), screen: Optional(screen)) != nil { return "Saved. Click the icon in the menu bar to connect them." }

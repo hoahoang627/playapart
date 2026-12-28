@@ -15,6 +15,7 @@ quit_running() {
 }
 
 if [ "${1:-}" = "--remove" ]; then
+  "$INSTALLED/Contents/MacOS/$APP_NAME" --helper off > /dev/null 2>&1 || true   # takes the admin helper off macOS's list
   quit_running; rm -rf "$INSTALLED"; defaults delete "$BUNDLE_ID" 2>/dev/null || true
   echo "removed $INSTALLED and its settings"; exit 0
 fi

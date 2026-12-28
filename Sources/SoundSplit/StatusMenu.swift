@@ -12,6 +12,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private lazy var settings = SettingsWindow { [weak self] in self?.outcome = .done; self?.refresh() }
     private var working = false
     private var outcome = Outcome.done
+    private var keeper = Keeper(), checks: Timer?, asking = false
+    private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
+    private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
     private var director: Director? { Settings.choice.map(Director.init) }
 
     override init() {
@@ -19,6 +22,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         item.autosaveName = Self.appName
         let menu = NSMenu(); menu.delegate = self; menu.autoenablesItems = false
         item.menu = menu
+        checks = Timer.scheduledTimer(withTimeInterval: Self.checkSeconds, repeats: true) { [weak self] _ in self?.checkSpeaker() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.keeper.forget() }
         AudioOutputs.onChange(on: reader) { [weak self] in DispatchQueue.main.async { self?.refresh() } }
         refresh()
         if Settings.choice == nil { DispatchQueue.main.async { self.settings.show() } }   // the first start
@@ -26,7 +31,43 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func refresh() {
         showIcon()
         guard let director else { situation = nil; return }
-        reader.async { let now = director.now; DispatchQueue.main.async { self.situation = now; self.showIcon() } }
+        reader.async {
+            let now = director.now, personAtControls = now.screen == nil && Permission.isGiven && ControlCenter.isOpen
+            DispatchQueue.main.async { self.situation = now; self.showIcon(); self.keep(now, personAtControls) }
+        }
+    }
+
+    // Keeping it connected. The rules are in Keeper; a dark picture is never made without asking.
+    private var mayRepair: Bool { Settings.keepsConnected && !working && !asking && !settings.isRestarting }
+    private func keep(_ now: Situation, _ personAtControls: Bool) {
+        guard Settings.keepsConnected else { return keeper.forget() }
+        guard !working, !settings.isRestarting else { return }
+        switch keeper.see(now, personAtControls: personAtControls, at: Date()) {
+        case .nothing: break
+        case .moveSoundBack: start(.soundOnSpeaker, asked: false)
+        case .reconnectScreen(let goal):
+            worker.asyncAfter(deadline: .now() + Self.switchOffSeconds) { [weak self] in
+                guard ScreenPower.isOn(now.choice.screen) == true else { return }   // off, or nobody knows: the person's click
+                DispatchQueue.main.async { if let self, self.mayRepair, self.situation?.screen == nil { self.start(goal, asked: false) } }
+            }
+        }
+    }
+    private func checkSpeaker() {
+        guard mayRepair, let director else { return }
+        let keeper = keeper
+        reader.async {
+            let now = director.now
+            guard let speaker = now.speaker, keeper.shouldCheckSpeaker(now, isPlaying: AudioOutputs.isPlaying(speaker)), AudioOutputs.start(speaker) == .refused else { return }
+            DispatchQueue.main.async { if self.mayRepair { self.offerRepair(now.choice) } }
+        }
+    }
+    private func offerRepair(_ choice: Choice) {
+        asking = true; defer { asking = false }
+        let question = NSAlert()
+        question.messageText = Texts.deadSpeaker(choice.speaker); question.informativeText = Texts.repairExplained
+        question.addButton(withTitle: Texts.repair); question.addButton(withTitle: Texts.notNow)
+        NSApp.activate(ignoringOtherApps: true)
+        if question.runModal() == .alertFirstButtonReturn { asking = false; start(.soundOnSpeaker, asked: true) } else { keeper.forget() }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -55,13 +96,17 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: Self.appName)
         item.button?.setAccessibilityTitle(Self.appName)
     }
-    private func start(_ goal: Goal) {
+    /// "asked": the person's own click. Else a repair: it never restarts AirPlay and opens no window by itself.
+    private func start(_ goal: Goal, asked: Bool) {
         guard !working, !settings.isRestarting, let director else { return }
         working = true; settings.connecting(true); showIcon()
         worker.async {
-            let result = director.run(goal)
+            let result = asked ? director.runRepairing(goal) : director.run(goal)
             DispatchQueue.main.async {
-                self.working = false; self.settings.connecting(false); self.outcome = result; self.refresh()
+                self.working = false; self.settings.connecting(false); self.outcome = result
+                if result == .done { self.keeper.reached(goal) }
+                self.refresh()
+                guard asked else { if result == .stuck { self.offerRepair(director.choice) }; return }
                 switch reaction(to: result) {
                 case .nothing: break
                 case .askForPermission: self.settings.askPermission()
@@ -70,8 +115,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
         }
     }
-    @objc private func soundOnSpeaker() { start(.soundOnSpeaker) }
-    @objc private func soundOnScreen() { start(.soundOnScreen) }
+    @objc private func soundOnSpeaker() { start(.soundOnSpeaker, asked: true) }
+    @objc private func soundOnScreen() { start(.soundOnScreen, asked: true) }
     @objc private func openSettings() { settings.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }
