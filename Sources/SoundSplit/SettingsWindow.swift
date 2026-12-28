@@ -10,6 +10,9 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var opensAtLogin = LoginItem.isOn
     @Published private(set) var permitted = Permission.isGiven
     @Published private(set) var permissionProgress = PermissionProgress()
+    @Published private(set) var keepsConnected = Settings.keepsConnected
+    @Published private(set) var helperAllowed = AdminHelper.isAllowed
+    @Published private(set) var helperAsked = false
     @Published private(set) var loginRefused = false
     @Published private(set) var restarting = false
     @Published var connecting = false               // the menu's steps are running
@@ -26,16 +29,19 @@ final class SettingsModel: ObservableObject {
     func opened() {
         opensAtLogin = LoginItem.isOn; loginRefused = false; restartNote = nil
         devices.start { [weak self] in self?.nearby = $0 }
-        permitted = Permission.isGiven
+        permitted = Permission.isGiven; helperAllowed = AdminHelper.isAllowed
         permissionTimer?.invalidate()
         permissionTimer = Timer.scheduledTimer(withTimeInterval: Self.permissionPause, repeats: true) { [weak self] _ in
             guard let self else { return }
+            let helper = AdminHelper.isAllowed; if helper != self.helperAllowed { self.helperAllowed = helper }
             let now = Permission.isGiven
             if now != self.permitted { self.permitted = now; if now { self.changed() } }
         }
     }
     func closed() { permissionTimer?.invalidate(); permissionTimer = nil }
     func askPermission(pressed: Bool) { permissionProgress.next(route: Permission.route, pressed: pressed).forEach(Permission.perform) }
+    func keepConnected(_ on: Bool) { keepsConnected = on; Settings.keepsConnected = on; changed() }
+    func askHelper() { helperAsked = true; AdminHelper.ask(); helperAllowed = AdminHelper.isAllowed }
     func names(with chosen: String) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
     func choose(speaker name: String) { speaker = name; Settings.speaker = name; changed() }
     func choose(screen name: String) { screen = name; Settings.screen = name; changed() }
@@ -67,6 +73,11 @@ struct SettingsView: View {
                 explanation(Texts.permission(given: model.permitted, asked: model.permissionProgress.asked, route: Permission.route))
             }
             Section {
+                Toggle(Texts.keepLabel, isOn: Binding(get: { model.keepsConnected }, set: model.keepConnected))
+            } footer: {
+                explanation(Texts.keepExplained)
+            }
+            Section {
                 Toggle(Texts.openAtLogin, isOn: Binding(get: { model.opensAtLogin }, set: model.openAtLogin))
             } footer: {
                 if model.loginRefused { explanation(Texts.loginRefused) }
@@ -75,6 +86,16 @@ struct SettingsView: View {
                 LabeledContent(Texts.restartLabel) { Button(Texts.restartButton, action: model.restartAirPlay).disabled(model.restarting || model.connecting) }
             } footer: {
                 explanation(model.restartNote ?? Texts.restartExplained)
+            }
+            if AdminHelper.isPossible {
+                Section {
+                    LabeledContent(Texts.helperLabel) {
+                        if model.helperAllowed { Label(Texts.permissionGiven, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                        else { Button(Texts.permissionButton, action: model.askHelper) }
+                    }
+                } footer: {
+                    explanation(Texts.helper(allowed: model.helperAllowed, asked: model.helperAsked))
+                }
             }
         }
         .formStyle(.grouped).frame(width: Self.width).fixedSize(horizontal: false, vertical: true)

@@ -2,12 +2,12 @@
 import AppKit
 import SoundSplitCore
 
-enum Option { static let status = "--status", look = "--look", devices = "--devices", permission = "--permission", go = "--go", choose = "--choose", login = "--login", drawSettings = "--draw-settings", prefix = "--" }
+enum Option { static let status = "--status", look = "--look", devices = "--devices", permission = "--permission", go = "--go", choose = "--choose", login = "--login", helper = "--helper", restart = "--restart-airplay", power = "--tv-power", drawSettings = "--draw-settings", prefix = "--" }
 enum Target { static let speaker = "speaker", screen = "screen" }
 enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
 let goals: [String: Goal] = [Target.speaker: .soundOnSpeaker, Target.screen: .soundOnScreen]
-let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.choose) <sound device> <picture device> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off)]"
+let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.choose) <sound device> <picture device> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
 
@@ -27,13 +27,19 @@ case Option.devices:
 case Option.permission: print(Permission.isGiven ? Texts.permissionGiven : Texts.permissionMissing); exit(Permission.isGiven ? ExitCode.done : ExitCode.failed)
 case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
 case Option.go where values.count == 1 && goals[values[0]] != nil:
-    let director = chosen(), outcome = director.run(goals[values[0]]!) { print($0) }
+    let director = chosen(), outcome = director.runRepairing(goals[values[0]]!) { print($0) }
     print(Texts.message(outcome) ?? "done"); print(Texts.state(director.now)); exit(outcome == .done ? ExitCode.done : ExitCode.failed)
 case Option.choose where values.count == 2:
     Settings.speaker = values[0]; Settings.screen = values[1]; print(Texts.state(chosen().now)); exit(ExitCode.done)
 case Option.login where values == [Switch.on] || values == [Switch.off]:
     let wanted = values == [Switch.on], isOn = LoginItem.set(wanted)
     print("\(Texts.openAtLogin): \(isOn ? Switch.on : Switch.off)"); exit(isOn == wanted ? ExitCode.done : ExitCode.failed)
+case Option.helper where values.isEmpty || values == [Switch.on] || values == [Switch.off]:
+    if values == [Switch.on] { AdminHelper.ask() } else if values == [Switch.off] { AdminHelper.remove() }
+    print("\(Texts.helperLabel): \(AdminHelper.isAllowed ? Texts.permissionGiven : Texts.permissionMissing)"); exit(AdminHelper.isAllowed ? ExitCode.done : ExitCode.failed)
+case Option.restart: let result = AirPlayReset.restart(); print(Texts.note(result)); exit(result == .restarted ? ExitCode.done : ExitCode.failed)
+case Option.power:
+    let isOn = ScreenPower.isOn(chosen().choice.screen); print(isOn.map { $0 ? Switch.on : Switch.off } ?? "unknown"); exit(isOn == nil ? ExitCode.failed : ExitCode.done)
 #if DEBUG
 case Option.drawSettings where values.count == 1:   // a picture of the Settings window, without showing it
     _ = NSApplication.shared

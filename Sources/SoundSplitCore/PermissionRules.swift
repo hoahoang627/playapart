@@ -35,6 +35,8 @@ public enum PermissionWords {
     public static let page = "System & App Protection Override"
     public static let wholeMac = "Override System Protections"
     public static let confirm = "Allow System & App Protection Override"
+    public static let loginItems = "Login Items & Extensions"      // the helper's page
+    public static let backgroundApps = "Background App Activity"   // and its list there
 }
 
 /// What the app shows after a menu choice.
@@ -47,6 +49,6 @@ public func reaction(to outcome: Outcome) -> Reaction {
     switch outcome {
     case .done: return .nothing
     case .needsPermission: return .askForPermission
-    case .notFound, .notConnected, .stuck, .lost: return .showMessage
+    case .notFound, .notConnected, .stuck, .stillStuck, .lost: return .showMessage
     }
 }

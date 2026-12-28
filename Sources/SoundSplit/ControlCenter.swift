@@ -42,7 +42,7 @@ struct ControlCenter {
     static func press(_ element: AXUIElement) { _ = AXUIElementPerformAction(element, kAXPressAction as CFString) }
     static func close() { if isOpen { toggle() } }
 
-    private static var isOpen: Bool { app().map { children($0).contains { text($0, kAXRoleAttribute) == kAXWindowRole } } ?? false }
+    static var isOpen: Bool { app().map { children($0).contains { text($0, kAXRoleAttribute) == kAXWindowRole } } ?? false }
     /// Opens it, or closes it when it is open. The answer says "not supported" even when it worked: see isOpen instead.
     private static func toggle() { if let panel = app() { _ = AXUIElementPerformAction(panel, toggleAction as CFString) } }
     private static func controls() -> [(control: Control, element: AXUIElement)] {
@@ -73,18 +73,18 @@ struct ControlCenter {
     private static func app() -> AXUIElement? {
         NSRunningApplication.runningApplications(withBundleIdentifier: Permission.controlCenter).first.map { AXUIElementCreateApplication($0.processIdentifier) }
     }
-    private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var found: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, name as CFString, &found) == .success ? found : nil
     }
-    private static func text(_ element: AXUIElement, _ name: String) -> String { value(element, name) as? String ?? "" }
-    private static func children(_ element: AXUIElement) -> [AXUIElement] { value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
-    private static func actions(_ element: AXUIElement) -> [String] {
+    static func text(_ element: AXUIElement, _ name: String) -> String { value(element, name) as? String ?? "" }
+    static func children(_ element: AXUIElement) -> [AXUIElement] { value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+    static func actions(_ element: AXUIElement) -> [String] {
         var names: CFArray?
         return AXUIElementCopyActionNames(element, &names) == .success ? names as? [String] ?? [] : []
     }
     @discardableResult
-    private static func walk(_ element: AXUIElement, depth: Int = 0, _ visit: (AXUIElement) -> Bool) -> Bool {
+    static func walk(_ element: AXUIElement, depth: Int = 0, _ visit: (AXUIElement) -> Bool) -> Bool {
         guard visit(element) else { return false }
         guard depth < deepest else { return true }
         for child in children(element) where !walk(child, depth: depth + 1, visit) { return false }

@@ -51,7 +51,9 @@ Without an Apple developer certificate on your Mac the app is signed for this Ma
 
 The **[user guide](docs/guide.md)** has every step with a picture, starting with the Mac, using a phone as the speaker, and what to do when there is no sound.
 
-SoundSplit collects nothing and sends nothing anywhere.
+It also keeps the connection: a dropped picture comes back, and a dead AirPlay connection is repaired. With your permission a small helper does that without a password.
+
+SoundSplit collects nothing and sends nothing out of your home.
 
 ## Test
 
@@ -69,6 +71,9 @@ $APP --look         # opens Control Center's pages and says what it finds; press
 $APP --go speaker   # sound on the sound device, picture on the picture device
 $APP --go screen    # both on the picture device
 $APP --login on     # open with the Mac; off: don't
+$APP --tv-power     # whether the TV says it is on
+$APP --helper       # whether the admin helper is allowed; on: ask for it, off: remove it
+$APP --restart-airplay   # through the helper, else with macOS's password question
 ```
 
 Started from Terminal, these use Terminal's permission, not SoundSplit's own. This one starts the app as a click does and says whether it is allowed itself:

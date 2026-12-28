@@ -39,6 +39,11 @@ enum AudioOutputs {
         var current = address(kAudioHardwarePropertyDefaultOutputDevice), id = output.id
         return AudioObjectSetPropertyData(system, &current, 0, nil, UInt32(MemoryLayout<AudioObjectID>.size), &id) == noErr
     }
+    /// Whether any app plays to it right now.
+    static func isPlaying(_ output: Output) -> Bool {
+        var running = address(kAudioDevicePropertyDeviceIsRunningSomewhere), value: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(output.id, &running, 0, nil, &size, &value) == noErr && value != 0
+    }
     enum Start { case plays, silent, refused }
     /// Plays silence to it: a stuck AirPlay connection keeps its name in the list but refuses to start.
     static func start(_ output: Output) -> Start {

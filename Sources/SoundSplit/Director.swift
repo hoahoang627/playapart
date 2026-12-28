@@ -9,14 +9,25 @@ struct Director {
     private static let followSeconds = 5.0        // macOS moves the sound to a screen just after it connects
     private static let settleSeconds = 1.0        // after that move, before the sound is moved again
     private static let pollSeconds = 0.3
+    private static let restartSeconds = 8.0       // after AirPlay restarted, until its devices are offered again (8 s was enough, 2026-12-28)
 
     var now: Situation { Situation(outputs: AudioOutputs.all(), currentID: AudioOutputs.currentID(), choice: choice) }
 
+    /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
+    func runRepairing(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
+        let first = run(goal, log: log)
+        guard first == .stuck else { return first }
+        log("restarting AirPlay")
+        guard AirPlayReset.restart() == .restarted else { return first }
+        Thread.sleep(forTimeInterval: Self.restartSeconds)
+        let second = run(goal, log: log)
+        return second == .stuck ? .stillStuck : second
+    }
     func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
         let before = now, plan = steps(to: goal, from: before)
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
         if usesControlCenter, !Permission.isGiven { return .needsPermission }
-        defer { if usesControlCenter { ControlCenter.close() } }
+        defer { if usesControlCenter { ControlCenter.close(); AirPlayMessages.close(about: choice) } }
         for step in plan {
             log("\(step)")
             let outcome = perform(step)

@@ -7,5 +7,6 @@ let package = Package(
     targets: [
         .target(name: "SoundSplitCore"),
         .executableTarget(name: "SoundSplit", dependencies: ["SoundSplitCore"]),
+        .executableTarget(name: "SoundSplitHelper", dependencies: ["SoundSplitCore"]),
         .testTarget(name: "SoundSplitCoreTests", dependencies: ["SoundSplitCore"]),
     ])
