@@ -101,7 +101,7 @@ SoundSplit connects the TV if it isn't connected yet, makes it a second screen a
 - **The pointer** gets to the TV over the edge of the Mac's screen. macOS decides which edge: System Settings › Displays › **Arrange**.
 - **Another app:** go to its window and choose **Move "***app***" there**.
 - **To end it,** choose **Nothing**. macOS brings the windows back to the Mac.
-- **If the speaker has to be connected first,** the TV goes dark for a moment. SoundSplit then moves the film back to it.
+- **If the speaker has to be connected first,** the TV goes dark for a moment. If the film was in full screen there, SoundSplit moves it back afterwards.
 - While the TV connects, it shows your whole screen for a few seconds.
 
 If the picture drops, SoundSplit doesn't bring it back by itself, because it would come back as a copy of your whole screen.

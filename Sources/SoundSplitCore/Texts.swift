@@ -16,6 +16,16 @@ public enum Outcome: Equatable {
     case lost                 // Control Center doesn't look as expected
 }
 
+extension Outcome {
+    /// Nothing new was chosen for the screen.
+    var isBeforeTheChoice: Bool {
+        switch self {
+        case .needsPermission, .noWindow, .needsLid, .noContentChoice, .lost: return true
+        case .done, .notFound, .notConnected, .notStopped, .windowNotMoved, .stuck, .stillStuck: return false
+        }
+    }
+}
+
 public enum ResetResult { case restarted, cancelled, failed }
 
 private let personCancelled = "-128"              // AppleScript's number for it

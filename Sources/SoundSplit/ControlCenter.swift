@@ -54,8 +54,14 @@ struct ControlCenter {
     /// Opens macOS's window for what a connected screen shows and answers it. False: the window didn't open. It stays open
     /// for the person where a button in it has another name.
     static func choose(_ picture: Showing, on device: String) -> Bool {
-        guard let presses = ContentWords.presses(for: picture), case .found(let control, _) = find(on: .screenMirroring(device: device)), let panel = app(),
-              let opener = button(ContentWords.open, ContentWords.page, in: panel, where: { text($0, kAXIdentifierAttribute) == control.identifier }) else { return false }
+        guard let presses = ContentWords.presses(for: picture), case .found(let control, _) = find(on: .screenMirroring(device: device)), let panel = app() else { return false }
+        var opener: AXUIElement?
+        for _ in 0..<mostLooksOnPage {   // just after the device connected its button can come a moment later
+            opener = button(ContentWords.open, ContentWords.page, in: panel, where: { text($0, kAXIdentifierAttribute) == control.identifier })
+            if opener != nil { break }
+            usleep(look)
+        }
+        guard let opener else { return false }
         press(opener)
         for _ in 0..<mostLooksOnPage {
             usleep(look)

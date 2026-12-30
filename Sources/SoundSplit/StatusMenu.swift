@@ -16,7 +16,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var choices = 0   // the person's; a newer one ends a repair that is still waiting
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
-    private static let lidSeconds = 1.5          // for macOS to arrange its windows after the lid was closed or opened
+    private static let lidSeconds = 1.5          // for macOS to arrange its windows after the lid was closed
     private var director: Director? { Settings.choice.map { Director(choice: $0) } }
     /// The app the person works in: a click on the menu bar icon doesn't change it.
     private static var front: NSRunningApplication? { NSWorkspace.shared.frontmostApplication.flatMap { $0.activationPolicy == .regular ? $0 : nil } }
@@ -47,7 +47,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     private func screensChanged() {
         lookAtScreens()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2 * Self.lidSeconds) { [weak self] in self?.lookAtScreens() }   // windows arrive later
+        DispatchQueue.main.asyncAfter(deadline: .now() + LidWatch.lookAgainSeconds) { [weak self] in self?.lookAtScreens() }
     }
     private func lookAtScreens() {
         guard let screen = Settings.choice?.screen, !SecondScreen.all().isEmpty else { return }
@@ -137,6 +137,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let filling = director.choice.screen.flatMap(SecondScreen.filledBy)   // when the screen is connected anew, that goes back there
         director.mover = goal.chosen == .picture ? Self.front : filling.flatMap { NSRunningApplication(processIdentifier: $0) }
         if asked { choices += 1 }
+        let shown = keeper.shows
         keeper.starting(goal, from: situation ?? director.now)
         working = true; settings.connecting(true); showIcon()
         worker.async {
@@ -144,7 +145,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result
                 if asked, result == .done, let habit = habit(after: goal) { Settings.habit = habit }
-                if result == .done { self.keeper.reached(goal, connectedScreen: after.screen != nil && after.screen?.id != before.screen?.id) }
+                if result == .done { self.keeper.reached(goal, connectedScreen: after.screen != nil && after.screen?.id != before.screen?.id) } else { self.keeper.failed(result, shown: shown) }
+                self.lookAtScreens()
                 guard asked else { if result == .stuck { self.offerRepair(goal, after) }; return self.refresh() }
                 self.refresh()
                 switch reaction(to: result) {
@@ -155,7 +157,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
         }
     }
-    @objc private func go(_ entry: NSMenuItem) { if let goal = entry.representedObject as? Goal { start(goal, asked: true) } }
+    @objc private func go(_ entry: NSMenuItem) { if let goal = entry.representedObject as? Goal, !goal.changesNothing { start(goal, asked: true) } }
     @objc private func openSettings() { settings.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

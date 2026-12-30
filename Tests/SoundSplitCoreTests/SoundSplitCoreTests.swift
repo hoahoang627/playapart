@@ -442,7 +442,7 @@ final class MenuTests: XCTestCase {
         XCTAssertFalse(pictures(now, front: nil).contains { $0.title.contains(film) })
         let there = pictures(now, shows: .secondScreen).filter { $0.goal.picture == .secondScreen }
         XCTAssertEqual(there.map(\.isOn), [true, false], "it is one now, and another app can go there")
-        XCTAssertEqual(steps(to: there[0].goal, from: now), [], "a click on how it is changes nothing"); XCTAssertNil(habit(after: there[0].goal)); XCTAssertTrue(steps(to: there[1].goal, from: now).contains(.moveWindow))
+        XCTAssertEqual(steps(to: there[0].goal, from: now), [], "a click on how it is changes nothing"); XCTAssertTrue(there[0].goal.changesNothing); XCTAssertFalse(there[1].goal.changesNothing); XCTAssertNil(habit(after: there[0].goal)); XCTAssertTrue(steps(to: there[1].goal, from: now).contains(.moveWindow))
     }
     func testTheTVIsASoundOnlyWhileItIsConnected() {
         XCTAssertTrue(soundLines(situation(connected), shows: .same).contains { $0.goal.sound == .screen })
@@ -464,7 +464,8 @@ final class MenuTests: XCTestCase {
 }
 
 final class SecondScreenTests: XCTestCase {
-    private let film: Int32 = 100, mail: Int32 = 200, start = Date(timeIntervalSince1970: 0), soon = 1.0, later = LidWatch.passingSeconds + 1
+    private let film: Int32 = 100, mail: Int32 = 200, start = Date(timeIntervalSince1970: 0), soon = LidWatch.lookAgainSeconds + 0.5,   // the app's own second look, a little late
+                later = LidWatch.passingSeconds + 1
     private var lid = LidWatch()
     private func see(_ isSecondScreen: Bool?, _ app: Int32? = nil, after seconds: Double) -> Int32? { lid.see(isSecondScreen: isSecondScreen, filledBy: app, at: start.addingTimeInterval(seconds)) }
     override func setUp() { lid = LidWatch() }

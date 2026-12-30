@@ -77,6 +77,8 @@ public struct Goal: Equatable {
     public let picture: Showing
     public let sound: Sound?   // nil: wherever macOS puts it
     public let chosen: Part
+    /// How it is already: a click on it does nothing.
+    public var changesNothing: Bool { chosen == .sound && sound == nil }
     public init(_ picture: Showing, _ sound: Sound?, chosen: Part) { self.picture = picture; self.sound = sound; self.chosen = chosen }
 }
 

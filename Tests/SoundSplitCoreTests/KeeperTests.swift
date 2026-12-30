@@ -132,6 +132,16 @@ final class KeeperTests: XCTestCase {
         keeper.starting(.show(.secondScreen), from: noScreen); keeper.reached(.show(.secondScreen)); keeper.displays(isSecondScreen: nil)
         XCTAssertEqual(keeper.shows, .secondScreen)
     }
+    func testAChoiceThatWasNeverMadeIsNotNoted() {
+        for problem in [Outcome.needsPermission, .noWindow(screenName), .needsLid(screenName), .noContentChoice(screenName), .lost] {
+            keeper = Keeper(); keeper.starting(.show(.oneApp), from: split); keeper.failed(problem, shown: .same)
+            XCTAssertEqual(keeper.shows, .same, "\(problem)")
+        }
+        for problem in [Outcome.stuck, .notConnected(choice.speaker), .windowNotMoved(screenName)] {   // the app was picked, the sound failed
+            keeper = Keeper(); keeper.starting(.show(.oneApp), from: split); keeper.failed(problem, shown: .same)
+            XCTAssertEqual(keeper.shows, .oneApp, "\(problem): never the whole screen by itself")
+        }
+    }
     func testABlinkDoesNotForgetTheOneApp() {
         keeper.starting(.show(.oneApp), from: noScreen); keeper.reached(.show(.oneApp)); _ = see(split, after: 60)
         _ = see(noScreen, after: 61); _ = see(split, after: 62)

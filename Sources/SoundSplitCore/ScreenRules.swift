@@ -13,7 +13,8 @@ public func shown(_ known: Showing, isSecondScreen: Bool?) -> Showing {
 /// With the lid closed the TV is the Mac's only screen. macOS then shows the usual desktop on it, and the film, in full screen
 /// on a desktop of its own, is hidden behind that (macOS 27.3.1, 2026-12-30).
 public struct LidWatch {
-    public static let passingSeconds = 3.0   // while the displays change, one look can miss the second screen or its app
+    public static let lookAgainSeconds = 3.0   // after a change of the displays: windows arrive later
+    public static let passingSeconds = 2 * lookAgainSeconds   // meanwhile a look can miss the second screen or its app
     private var app: Int32?   // fills the second screen, by its process
     private var missedAt: Date?
     public init() {}

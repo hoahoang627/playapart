@@ -31,6 +31,11 @@ public struct Keeper {
         if goal.picture == .secondScreen || goal.picture == .oneApp { shows = goal.picture } else if now.screen == nil, !now.outputs.isEmpty { shows = .same }
         if goal.picture != .same { forget() }
     }
+    /// The steps ended before anything else was shown: "shown" is what the screen showed when they began. After any other
+    /// problem it may show the new choice, and that stays noted.
+    public mutating func failed(_ outcome: Outcome, shown: Showing) {
+        if outcome.isBeforeTheChoice { shows = shown }
+    }
     /// The Mac goes to sleep, or the person switched this off: what drops from here on is no accident.
     public mutating func forget() { wanted = nil; isOurs = false; hadScreen = false; screenCame = nil }
 
