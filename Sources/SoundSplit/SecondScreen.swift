@@ -96,7 +96,8 @@ struct FrontWindow {
                 guard wait({ !isFullScreen }) else { continue }
                 usleep(Self.settle)
             }
-            guard put(to: place()), wait(isThere) else { continue }
+            guard wait({ put(to: place()); return isThere() }) else { continue }   // Chrome ignores the first wish after full screen
+            put(to: place())   // its size again: on the Mac's screen it was limited to that
             usleep(Self.settle)
             guard NSScreen.screensHaveSeparateSpaces else { return true }   // full screen would darken the Mac's own screen
             set(true)
@@ -104,11 +105,10 @@ struct FrontWindow {
         }
         return isThere()
     }
-    private func put(to place: CGRect?) -> Bool {
-        guard var origin = place?.origin, var size = place?.size, let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return false }
+    private func put(to place: CGRect?) {
+        guard var origin = place?.origin, var size = place?.size, let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return }
         AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
         AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
-        return true
     }
     private var isFullScreen: Bool { ControlCenter.value(window, Self.fullScreen) as? Bool ?? false }
     private func set(_ full: Bool) { AXUIElementSetAttributeValue(window, Self.fullScreen as CFString, full as CFTypeRef) }
