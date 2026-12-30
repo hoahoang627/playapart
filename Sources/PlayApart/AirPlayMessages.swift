@@ -1,7 +1,7 @@
-// macOS leaves a "Could not connect to …" message for each try that failed. SoundSplit says so itself: it presses their OK.
+// macOS leaves a "Could not connect to …" message for each try that failed. PlayApart says so itself: it presses their OK.
 import AppKit
 import ApplicationServices
-import SoundSplitCore
+import PlayApartCore
 
 enum AirPlayMessages {
     private static let sender = "com.apple.AirPlayUIAgent"

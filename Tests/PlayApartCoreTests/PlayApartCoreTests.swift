@@ -1,5 +1,5 @@
 import XCTest
-@testable import SoundSplitCore
+@testable import PlayApartCore
 
 private let screenName = "Big Screen"
 private let choice = Choice(speaker: "Living Phone", screen: screenName), speakerOnly = Choice(speaker: choice.speaker, screen: nil)
@@ -323,7 +323,7 @@ final class SettingsTextsTests: XCTestCase {
     }
 }
 
-/// The menu did nothing on macOS 27.3 (2026-12-27): SoundSplit waited for a question macOS no longer shows, and named a page that isn't there.
+/// The menu did nothing on macOS 27.3 (2026-12-27): PlayApart waited for a question macOS no longer shows, and named a page that isn't there.
 final class PermissionTests: XCTestCase {
     private let oldPage = "Accessibility", guidePath = "../../docs/guide.md"
     private let macOSWords = "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/Resources/Localizable.loctable"
@@ -445,7 +445,7 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(third(.oneApp, nil).title, Texts.oneApp, "which window is mirrored, macOS doesn't say")
         XCTAssertEqual(pictures(situation([speakers, phone]), shows: .secondScreen, there: films)[2].title, Texts.oneApp, "the TV is off")
     }
-    func testThePersonPicksTheApp() {   // SoundSplit never guesses it
+    func testThePersonPicksTheApp() {   // PlayApart never guesses it
         let now = situation(connected, current: phone), lines = apps(now)
         XCTAssertEqual(lines.map(\.title), [films.name, mail.name], "by name"); XCTAssertEqual(lines.map(\.app), [films.id, mail.id]); XCTAssertFalse(lines.contains(where: \.isOn))
         for line in lines { XCTAssertEqual(steps(to: line.goal, from: now).last, .moveWindow); XCTAssertEqual(line.goal.sound, now.sound); XCTAssertNil(habit(after: line.goal)) }

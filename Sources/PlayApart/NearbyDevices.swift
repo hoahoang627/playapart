@@ -1,7 +1,7 @@
 // The AirPlay devices on the network, by the name they announce.
 import Foundation
 import Network
-import SoundSplitCore
+import PlayApartCore
 
 final class NearbyDevices {
     private var browsers: [NWBrowser] = []

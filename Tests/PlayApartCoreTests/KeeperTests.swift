@@ -1,12 +1,12 @@
 import XCTest
-@testable import SoundSplitCore
+@testable import PlayApartCore
 
 private let screenName = "Living Room TV", choice = Choice(speaker: "Kitchen", screen: screenName)
 private let speaker = Output(id: 1, name: choice.speaker, uid: "a" + UIDEnding.speaker), screen = Output(id: 2, name: screenName, uid: "b" + UIDEnding.screen)
 private let mac = Output(id: 3, name: "Mac", uid: "built-in")
 private let start = Date(timeIntervalSince1970: 0)
 
-private extension Keeper {   // as most tests need it: SoundSplit's own steps connected the screen
+private extension Keeper {   // as most tests need it: PlayApart's own steps connected the screen
     mutating func reached(_ goal: Goal) { reached(goal, connectedScreen: true) }
 }
 
@@ -42,7 +42,7 @@ final class KeeperTests: XCTestCase {
         _ = see(noScreen, after: 60)
         XCTAssertEqual(see(noScreen, after: 61), .nothing)
     }
-    func testAPictureSoundSplitDidNotConnectIsLeftAlone() {
+    func testAPicturePlayApartDidNotConnectIsLeftAlone() {
         keeper = Keeper(); _ = see(split, after: 0)
         XCTAssertEqual(see(noScreen, after: 60), .nothing)
     }
@@ -82,7 +82,7 @@ final class KeeperTests: XCTestCase {
         XCTAssertNil(keeper.wanted)
         XCTAssertEqual(see(noScreen, after: 90), .nothing)
     }
-    func testAfterOnlySoundTheTVStaysOff() {   // SoundSplit has just stopped it itself
+    func testAfterOnlySoundTheTVStaysOff() {   // PlayApart has just stopped it itself
         keeper.reached(.soundOnly)
         for seconds in [60.0, 61, 1000] { XCTAssertEqual(see(noScreen, after: seconds), .nothing) }
         keeper = Keeper(); keeper.reached(.soundOnSpeaker); _ = see(split, after: 0)
@@ -120,7 +120,7 @@ final class KeeperTests: XCTestCase {
         XCTAssertEqual(keeper.shows, .secondScreen)
         XCTAssertEqual(see(noScreen, after: 900), .nothing)
     }
-    func testASecondScreenMadeByHandIsNotBroughtBackAsAMirror() {   // SoundSplit had connected the picture itself
+    func testASecondScreenMadeByHandIsNotBroughtBackAsAMirror() {   // PlayApart had connected the picture itself
         keeper.displays(isSecondScreen: true)
         XCTAssertEqual(keeper.shows, .secondScreen)
         keeper.displays(isSecondScreen: false)   // the display goes a moment before the sound output

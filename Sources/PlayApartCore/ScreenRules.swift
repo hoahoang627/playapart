@@ -38,7 +38,7 @@ public struct LidWatch {
 }
 
 /// Brings the film back as soon as the desktop covers it. macOS shows the desktop at once, but can change the app in front a little
-/// later, and takes no notice of a wish for the app that is in front already: so SoundSplit looks for a while and asks again.
+/// later, and takes no notice of a wish for the app that is in front already: so PlayApart looks for a while and asks again.
 public struct FrontWatch {
     public static let watchSeconds = 3.0, againSeconds = 0.6, lookSeconds = 0.1, plainAsks = 2   // it took 1.6 s to ask and 0.7 s to change before
     public enum Move { case wait, ask, askAgain, finished }

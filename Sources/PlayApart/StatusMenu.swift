@@ -1,15 +1,15 @@
 // The menu bar icon and its menu.
 import AppKit
-import SoundSplitCore
+import PlayApartCore
 import os
 
 final class StatusMenu: NSObject, NSMenuDelegate {
     private static let icons: [Place: String] = [.speaker: "hifispeaker.fill", .screen: "tv", .elsewhere: "hifispeaker"]
-    private static let workingIcon = "hourglass", appName = "SoundSplit"
+    private static let workingIcon = "hourglass", appName = "PlayApart"
     private static let iconSize = 16.0   // points, as in macOS's own menus
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let worker = DispatchQueue(label: "soundsplit.steps")
-    private let reader = DispatchQueue(label: "soundsplit.outputs")   // CoreAudio can answer slowly while AirPlay connects
+    private let worker = DispatchQueue(label: "playapart.steps")
+    private let reader = DispatchQueue(label: "playapart.outputs")   // CoreAudio can answer slowly while AirPlay connects
     private var situation: Situation?                                 // as last read; main thread only
     private lazy var settings = SettingsWindow { [weak self] in self?.outcome = .done; self?.refresh() }
     private var working = false

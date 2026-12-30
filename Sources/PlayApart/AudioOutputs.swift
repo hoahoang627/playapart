@@ -1,7 +1,7 @@
 // The Mac's sound outputs, through CoreAudio.
 import CoreAudio
 import Foundation
-import SoundSplitCore
+import PlayApartCore
 
 enum AudioOutputs {
     private static let system = AudioObjectID(kAudioObjectSystemObject)

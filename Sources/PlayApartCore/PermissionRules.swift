@@ -4,7 +4,7 @@ import Foundation
 /// How macOS lets an app get it.
 public enum PermissionRoute: Equatable {
     case question       // macOS asks by itself
-    case settingsPage   // the person adds SoundSplit in System Settings
+    case settingsPage   // the person adds PlayApart in System Settings
 }
 
 /// macOS that knows a permission for single apps (27.3 and later) doesn't show its question for an app that is new to it:
@@ -12,9 +12,9 @@ public enum PermissionRoute: Equatable {
 public func permissionRoute(knowsSingleApps: Bool) -> PermissionRoute { knowsSingleApps ? .settingsPage : .question }
 
 public enum PermissionAction: Equatable {
-    case request    // macOS notes that SoundSplit wants it, and shows its question if it still has one
+    case request    // macOS notes that PlayApart wants it, and shows its question if it still has one
     case openPage   // in System Settings
-    case copyPlace  // where SoundSplit is, to paste in the page's list
+    case copyPlace  // where PlayApart is, to paste in the page's list
 }
 /// What to do each time the permission is needed. "asked" stays true when the window is closed: the person may be on the page.
 public struct PermissionProgress {

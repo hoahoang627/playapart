@@ -1,7 +1,7 @@
 // Restarts macOS's AirPlay service, the way out of a stuck connection. The admin helper does it when the person has allowed
-// it; else macOS asks for an administrator's password itself, and SoundSplit never sees it.
+// it; else macOS asks for an administrator's password itself, and PlayApart never sees it.
 import Foundation
-import SoundSplitCore
+import PlayApartCore
 
 enum AirPlayReset {
     private static let runner = "/usr/bin/osascript"

@@ -1,9 +1,9 @@
 // Carries out the steps, one after the other, off the main thread.
 import AppKit
-import SoundSplitCore
+import PlayApartCore
 import os
 
-/// The output that a screen left in the list when SoundSplit stopped its picture.
+/// The output that a screen left in the list when PlayApart stopped its picture.
 private let emptyScreen = OSAllocatedUnfairLock<UInt32?>(initialState: nil)
 
 struct Director {

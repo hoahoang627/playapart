@@ -1,6 +1,6 @@
 // No argument: the menu bar icon. For tests from Terminal: see usage; --look opens Control Center's pages but presses no device.
 import AppKit
-import SoundSplitCore
+import PlayApartCore
 
 enum Option { static let status = "--status", look = "--look", devices = "--devices", apps = "--apps", permission = "--permission", go = "--go", choose = "--choose", login = "--login", helper = "--helper", restart = "--restart-airplay", power = "--tv-power", drawSettings = "--draw-settings", prefix = "--" }
 enum Switch { static let on = "on", off = "off" }
@@ -13,7 +13,7 @@ func show(_ now: Situation) {
     print(Texts.playOn); show(soundLines(now, shows: shows))
 }
 func show(_ lines: [Line]) { lines.forEach { print(($0.isOn ? "✓ " : "  ") + $0.title) } }
-let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.apps) | \(Option.permission) | \(Option.go) \(Target.tv) \(Target.pictures.keys.sorted().joined(separator: "|")) [<app>] | \(Option.go) \(Target.sound) <output> | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
+let usage = "PlayApart [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.apps) | \(Option.permission) | \(Option.go) \(Target.tv) \(Target.pictures.keys.sorted().joined(separator: "|")) [<app>] | \(Option.go) \(Target.sound) <output> | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
 

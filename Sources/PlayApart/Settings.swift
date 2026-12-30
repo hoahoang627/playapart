@@ -1,6 +1,6 @@
 // The two chosen devices, kept in the app's preferences.
 import Foundation
-import SoundSplitCore
+import PlayApartCore
 
 enum Settings {
     private static let speakerKey = "speaker", screenKey = "screen", keepsKey = "keepsConnected", habitKey = "soundHabit"

@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "SoundSplit",
+    name: "PlayApart",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "SoundSplitCore"),
-        .executableTarget(name: "SoundSplit", dependencies: ["SoundSplitCore"]),
-        .executableTarget(name: "SoundSplitHelper", dependencies: ["SoundSplitCore"]),
-        .testTarget(name: "SoundSplitCoreTests", dependencies: ["SoundSplitCore"]),
+        .target(name: "PlayApartCore"),
+        .executableTarget(name: "PlayApart", dependencies: ["PlayApartCore"]),
+        .executableTarget(name: "PlayApartHelper", dependencies: ["PlayApartCore"]),
+        .testTarget(name: "PlayApartCoreTests", dependencies: ["PlayApartCore"]),
     ])

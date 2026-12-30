@@ -1,12 +1,12 @@
 // Whether a TV is switched on, asked from the TV itself: connecting to one in standby would turn it on.
 import Foundation
 import Network
-import SoundSplitCore
+import PlayApartCore
 
 enum ScreenPower {
     private static let samsungPort: NWEndpoint.Port = 8001, question = "GET /api/v2/ HTTP/1.0\r\nHost: tv\r\n\r\n"
     private static let seconds = 6.0, longest = 65_536   // the whole question; bytes of the answer
-    private static let line = DispatchQueue(label: "soundsplit.screenpower")
+    private static let line = DispatchQueue(label: "playapart.screenpower")
 
     /// Nil when the TV doesn't say (other makers) or doesn't answer. Waits: not on the main thread.
     static func isOn(_ name: String) -> Bool? {

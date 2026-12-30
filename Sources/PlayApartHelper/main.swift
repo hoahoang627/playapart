@@ -1,12 +1,12 @@
 // The admin helper: restarts the Mac's AirPlay without a password, once the person has allowed it in System Settings.
-// macOS starts it as root when SoundSplit asks, and it goes away again. It serves one request, from SoundSplit only.
+// macOS starts it as root when PlayApart asks, and it goes away again. It serves one request, from PlayApart only.
 import Foundation
-import SoundSplitCore
+import PlayApartCore
 
 private let idleSeconds = 30.0
 
 private final class Service: NSObject, NSXPCListenerDelegate, HelperRequests {
-    private let line = DispatchQueue(label: "soundsplit.helper")   // one request at a time
+    private let line = DispatchQueue(label: "playapart.helper")   // one request at a time
     private var last: Date?
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
@@ -34,7 +34,7 @@ private final class Service: NSObject, NSXPCListenerDelegate, HelperRequests {
     }
 }
 
-guard let rule = Helper.rule(identifier: Helper.app, team: Helper.ownTeam()) else { NSLog("SoundSplit's helper has no developer signature: it serves nobody"); exit(EXIT_FAILURE) }
+guard let rule = Helper.rule(identifier: Helper.app, team: Helper.ownTeam()) else { NSLog("PlayApart's helper has no developer signature: it serves nobody"); exit(EXIT_FAILURE) }
 private let service = Service()
 let listener = NSXPCListener(machServiceName: Helper.service)
 listener.setConnectionCodeSigningRequirement(rule)

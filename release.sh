@@ -4,8 +4,8 @@
 # (Xcode makes the signature and the upload: no password or key is stored here) and gh signed in to GitHub.
 set -eu
 cd "$(dirname "$0")"
-APP_NAME=SoundSplit; HELPER_NAME=SoundSplitHelper; BUNDLE_ID=com.hoahoang.soundsplit; DEVELOPMENT_CERTIFICATE="Apple Development"
-REPOSITORY=hoahoang627/soundsplit; BRANCH=main; CHECK=test
+APP_NAME=PlayApart; HELPER_NAME=PlayApartHelper; BUNDLE_ID=com.hoahoang.soundsplit; DEVELOPMENT_CERTIFICATE="Apple Development"
+REPOSITORY=hoahoang627/playapart; BRANCH=main; CHECK=test
 # .releases is hidden on purpose: Finder would otherwise offer its copies of the app next to the installed one.
 NOTARY_TRIES=30; NOTARY_PAUSE=20        # Apple's check: seconds to minutes
 VERSION=$(./build.sh --version); TAG="v$VERSION"

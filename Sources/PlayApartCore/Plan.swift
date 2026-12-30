@@ -3,7 +3,7 @@ import Foundation
 
 /// The AirPlay names of the devices the person chose.
 public struct Choice: Equatable {
-    public static let noScreen = "soundsplit:no-screen"   // chosen as the screen, and no device's name: only sound, no TV
+    public static let noScreen = "playapart:no-screen"   // chosen as the screen, and no device's name: only sound, no TV
     public let speaker: String        // gets the sound
     public let screen: String?        // keeps the picture; nil = only sound, no TV
     public init(speaker: String, screen: String?) { self.speaker = speaker; self.screen = screen }
@@ -219,7 +219,7 @@ public struct Line: Equatable {
     public var app: Int32? = nil // the one that goes to the screen
 }
 /// What the screen shows; none without a TV. "there": the app that fills a second screen now. Behind the line of the second
-/// screen is the list of apps (appLines): SoundSplit never guesses one. That one app is mirrored isn't offered (a window in full
+/// screen is the list of apps (appLines): PlayApart never guesses one. That one app is mirrored isn't offered (a window in full
 /// screen or behind another one leaves the TV empty), and has no tick: macOS doesn't say it.
 public func pictureLines(_ now: Situation, shows: Showing, there: OpenApp?, habit: SoundHabit) -> [Line] {
     guard now.choice.screen != nil else { return [] }

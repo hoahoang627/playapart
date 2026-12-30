@@ -8,13 +8,13 @@ public enum Care: Equatable {
 }
 
 /// Watches what is connected. What the person does in Control Center counts as their wish and is not undone. A picture stopped
-/// elsewhere looks like a drop: it comes back once, and only if SoundSplit had connected it.
+/// elsewhere looks like a drop: it comes back once, and only if PlayApart had connected it.
 public struct Keeper {
     public static let followSeconds = 10.0   // macOS moves the sound to a new screen within 1 s; later it was a person
     public static let againSeconds = 120.0   // a second drop this soon after a repair: somebody wants it off
     /// How the person left it; only the speaker and the screen are kept.
     public private(set) var wanted: Goal?
-    private var isOurs = false        // SoundSplit's own steps reached what is connected now
+    private var isOurs = false        // PlayApart's own steps reached what is connected now
     private var declined: UInt32?     // the speaker output the person doesn't want repaired; a new connection has a new id
     private var hadScreen = false
     private var screenCame: Date?
@@ -45,7 +45,7 @@ public struct Keeper {
         if shows != .same { isOurs = false }
     }
 
-    /// SoundSplit's own steps have just reached this, for the person or for a repair.
+    /// PlayApart's own steps have just reached this, for the person or for a repair.
     /// "connectedScreen": these steps connected it. Else it may show something the person chose in Control Center.
     public mutating func reached(_ goal: Goal, connectedScreen: Bool) {
         let wasOurs = isOurs

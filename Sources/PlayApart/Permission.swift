@@ -1,8 +1,8 @@
-// The permission to press Control Center's buttons. From macOS 27.3 it can be given for single apps, so SoundSplit checks for
+// The permission to press Control Center's buttons. From macOS 27.3 it can be given for single apps, so PlayApart checks for
 // Control Center alone; before, macOS only knew one permission for all apps.
 import AppKit
 import ApplicationServices
-import SoundSplitCore
+import PlayApartCore
 
 enum Permission {
     static let controlCenter = "com.apple.controlcenter"

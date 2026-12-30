@@ -1,7 +1,7 @@
 // Pressing Control Center's buttons through accessibility: the only way macOS lets an app connect an AirPlay device.
 import ApplicationServices
 import AppKit
-import SoundSplitCore
+import PlayApartCore
 
 struct ControlCenter {
     private static let toggleAction = "AXToggleUI"        // Control Center's own; opens it without the menu bar icon

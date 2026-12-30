@@ -1,6 +1,6 @@
 // The Settings window: the two devices, opening with the Mac, and restarting AirPlay. Every change is saved at once.
 import AppKit
-import SoundSplitCore
+import PlayApartCore
 import SwiftUI
 import SystemConfiguration
 

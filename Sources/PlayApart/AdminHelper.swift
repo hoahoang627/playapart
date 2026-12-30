@@ -1,7 +1,7 @@
-// SoundSplit's side of the admin helper: having it allowed, and asking it.
+// PlayApart's side of the admin helper: having it allowed, and asking it.
 import Foundation
 import ServiceManagement
-import SoundSplitCore
+import PlayApartCore
 
 enum AdminHelper {
     private static let answerSeconds = 15.0

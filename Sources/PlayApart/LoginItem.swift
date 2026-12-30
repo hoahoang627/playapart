@@ -1,4 +1,4 @@
-// Opening SoundSplit together with the Mac.
+// Opening PlayApart together with the Mac.
 import ServiceManagement
 
 enum LoginItem {

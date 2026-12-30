@@ -12,7 +12,7 @@ public enum Helper {
     public static let plist = service + ".plist"
     public static let app = "com.hoahoang.soundsplit"
     public static let command = "/usr/bin/killall", arguments = ["-9", "AirPlayXPCHelper"]   // a plain kill is ignored (2026-12-27)
-    /// Between two restarts. Any program of the person's can start SoundSplit and have it ask; so it can't do that in a loop
+    /// Between two restarts. Any program of the person's can start PlayApart and have it ask; so it can't do that in a loop
     /// that leaves no time to connect (20 s, 2026-12-28).
     public static let restSeconds = 60.0
 

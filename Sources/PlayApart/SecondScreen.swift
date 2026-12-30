@@ -1,10 +1,10 @@
 // The TV as a second screen, and moving a window there.
 import AppKit
 import ApplicationServices
-import SoundSplitCore
+import PlayApartCore
 import os
 
-/// The display of a TV that is a second screen: the one that appeared when SoundSplit made it so, else one with its name.
+/// The display of a TV that is a second screen: the one that appeared when PlayApart made it so, else one with its name.
 enum SecondScreen {
     private static let most: UInt32 = 16
     private static let made = OSAllocatedUnfairLock<CGDirectDisplayID?>(initialState: nil)

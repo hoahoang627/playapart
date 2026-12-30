@@ -1,11 +1,12 @@
 #!/bin/sh
-# Builds .build/SoundSplit.app and .build/SoundSplit.zip; installs nothing.
+# Builds .build/PlayApart.app and .build/PlayApart.zip; installs nothing.
 # Signed with SIGN_IDENTITY when set, else with this Mac's "Apple Development" certificate, else ad hoc. With an ad hoc
 # signature macOS forgets the permission to press Control Center's buttons at every rebuild.
 # UNIVERSAL=1: for Apple silicon and Intel (needs Xcode, not only its command line tools). --version: prints the version.
 set -eu
 cd "$(dirname "$0")"
-APP_NAME=SoundSplit; HELPER_NAME=SoundSplitHelper; BUNDLE_ID=com.hoahoang.soundsplit; HELPER_ID=$BUNDLE_ID.helper; VERSION=1.1.1; OLDEST_MACOS=14.0
+# The id is from the app's first name, SoundSplit: with another one everybody would have to give the permission again.
+APP_NAME=PlayApart; HELPER_NAME=PlayApartHelper; BUNDLE_ID=com.hoahoang.soundsplit; HELPER_ID=$BUNDLE_ID.helper; VERSION=1.2.0; OLDEST_MACOS=14.0
 DEVELOPMENT_CERTIFICATE="Apple Development"; AD_HOC=-
 APP=".build/$APP_NAME.app"
 if [ "${1:-}" = "--version" ]; then echo "$VERSION"; exit 0; fi
@@ -20,7 +21,7 @@ for name in "$APP_NAME" "$HELPER_NAME"; do
   dsymutil "$BUILT/$name" -o ".build/$name.dSYM" 2>/dev/null   # to read crash reports with; not part of the app
   strip -x "$APP/Contents/MacOS/$name"
 done
-# The admin helper: macOS starts it as root when SoundSplit asks, once the person has allowed it in System Settings.
+# The admin helper: macOS starts it as root when PlayApart asks, once the person has allowed it in System Settings.
 cat > "$APP/Contents/Library/LaunchDaemons/$HELPER_ID.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -45,7 +46,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleVersion</key><string>$VERSION</string>
 <key>LSMinimumSystemVersion</key><string>$OLDEST_MACOS</string>
 <key>LSUIElement</key><true/>
-<key>NSLocalNetworkUsageDescription</key><string>SoundSplit looks for the AirPlay devices you can send sound and picture to.</string>
+<key>NSLocalNetworkUsageDescription</key><string>PlayApart looks for the AirPlay devices you can send sound and picture to.</string>
 <key>NSBonjourServices</key><array><string>_airplay._tcp</string><string>_raop._tcp</string></array>
 </dict></plist>
 PLIST

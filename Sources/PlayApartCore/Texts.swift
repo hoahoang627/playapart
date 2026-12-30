@@ -40,12 +40,12 @@ public enum Texts {
     public static let chooseBoth = "Choose your speaker and your TV, or no TV, in Settings"
     public static let noScreen = "No TV, only sound"
     public static let settings = "Settings…"
-    public static let settingsTitle = "SoundSplit Settings"
+    public static let settingsTitle = "PlayApart Settings"
     public static let speakerLabel = "Sound on"
     public static let screenLabel = "Picture on"
     public static let chooseDevice = "Choose…"
-    public static let openAtLogin = "Open SoundSplit when the Mac starts"
-    public static let loginRefused = "macOS didn't allow it. Switch on SoundSplit in System Settings › General › Login Items."
+    public static let openAtLogin = "Open PlayApart when the Mac starts"
+    public static let loginRefused = "macOS didn't allow it. Switch on PlayApart in System Settings › General › Login Items."
     public static let permissionLabel = "Connect AirPlay devices"
     public static let permissionGiven = "Allowed"
     public static let permissionMissing = "Not allowed"
@@ -58,11 +58,11 @@ public enum Texts {
     public static let helperLabel = "Restart AirPlay without a password"
     public static let repair = "Repair", notNow = "Not Now"
     public static func repairExplained(hasPicture: Bool) -> String {
-        "SoundSplit can restart the Mac's AirPlay and connect everything again. " + (hasPicture ? "The picture goes dark for about 20 seconds." : "It takes about 20 seconds.")
+        "PlayApart can restart the Mac's AirPlay and connect everything again. " + (hasPicture ? "The picture goes dark for about 20 seconds." : "It takes about 20 seconds.")
     }
     public static func deadSpeaker(_ name: String) -> String { "No sound reaches “\(name)” any more" }
-    public static let restartPrompt = "SoundSplit wants to restart the Mac's AirPlay."
-    public static let quit = "Quit SoundSplit"
+    public static let restartPrompt = "PlayApart wants to restart the Mac's AirPlay."
+    public static let quit = "Quit PlayApart"
     public static let working = "Connecting…"
     // The menu: two lists to choose from
     public static func showOn(_ screen: String) -> String { "Show on \(screen)" }
@@ -79,13 +79,13 @@ public enum Texts {
     public static func message(_ outcome: Outcome) -> String? {
         switch outcome {
         case .done: return nil
-        case .needsPermission: return "SoundSplit needs your permission first: choose Settings, then Allow"
+        case .needsPermission: return "PlayApart needs your permission first: choose Settings, then Allow"
         case .notFound(let name): return "“\(name)” isn't in the Mac's list. Is it on, and on the same network?"
         case .notConnected(let name): return "The Mac couldn't connect to “\(name)”. Try again"
         case .notStopped(let name): return "The picture on “\(name)” didn't stop. Stop it in Control Center › Screen Mirroring"
-        case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
+        case .lost: return "PlayApart couldn't find its way in Control Center. Close it and try again"
         case .windowNotMoved(let name): return "“\(name)” is a second screen now, but the window didn't go there. Drag it over the edge of the Mac's screen"
-        case .noWindow(let name): return "SoundSplit couldn't reach a window of “\(name)”. Click that window once, then choose it again"
+        case .noWindow(let name): return "PlayApart couldn't reach a window of “\(name)”. Click that window once, then choose it again"
         case .needsLid(let name): return "Open the Mac's lid first. “\(name)” goes dark for a moment, and the Mac would fall asleep"
         case .noContentChoice(let name): return "macOS didn't open its choice. In Control Center › Screen Mirroring, choose what “\(name)” shows"
         case .stuck: return "The Mac's AirPlay is stuck. Choose it again to restart AirPlay"
@@ -97,31 +97,31 @@ public enum Texts {
 extension Texts {
     /// Under the permission. "asked": the person has pressed the button already.
     public static func permission(given: Bool, asked: Bool, route: PermissionRoute) -> String {
-        if given { return "SoundSplit may press the AirPlay buttons in Control Center, and OK on macOS's messages about your two devices. It moves a window to the TV when you choose that, and keeps it in front there." }
+        if given { return "PlayApart may press the AirPlay buttons in Control Center, and OK on macOS's messages about your two devices. It moves a window to the TV when you choose that, and keeps it in front there." }
         guard asked else { return "macOS lets an app connect AirPlay devices only by pressing Control Center's buttons, and only when you allow it." }
         switch route {
-        case .question: return "Switch on SoundSplit in the list macOS shows. Then come back here: this line changes by itself."
+        case .question: return "Switch on PlayApart in the list macOS shows. Then come back here: this line changes by itself."
         case .settingsPage: return permissionSteps
         }
     }
     private static let permissionSteps = """
         In the page that opened, \(PermissionWords.page):
-        1. Click + and choose SoundSplit. If it isn't shown, click \(permissionButton) here to copy where it is. Then press Command-Shift-G in the list, paste with Command-V and press Return.
+        1. Click + and choose PlayApart. If it isn't shown, click \(permissionButton) here to copy where it is. Then press Command-Shift-G in the list, paste with Command-V and press Return.
         2. Choose “\(PermissionWords.wholeMac)”.
         3. Confirm each warning, then click “\(PermissionWords.confirm)”.
         4. Come back here: this line changes by itself.
-        macOS warns you because this lets an app control the whole Mac. SoundSplit uses it only for the AirPlay buttons in Control Center, for OK on macOS's messages about your two devices, and to move a window to the TV when you choose that and keep it in front there.
+        macOS warns you because this lets an app control the whole Mac. PlayApart uses it only for the AirPlay buttons in Control Center, for OK on macOS's messages about your two devices, and to move a window to the TV when you choose that and keep it in front there.
         """
     public static func helper(allowed: Bool, asked: Bool) -> String {
-        if allowed { return "A small helper restarts AirPlay for SoundSplit. It can do nothing else." }
-        if asked { return "In the page that opened, \(PermissionWords.loginItems), switch on SoundSplit under \(PermissionWords.backgroundApps). macOS asks for your password once." }
+        if allowed { return "A small helper restarts AirPlay for PlayApart. It can do nothing else." }
+        if asked { return "In the page that opened, \(PermissionWords.loginItems), switch on PlayApart under \(PermissionWords.backgroundApps). macOS asks for your password once." }
         return "Without it, macOS asks for your password each time AirPlay has to be restarted."
     }
     /// Under the two device choices.
     public static func advice(speaker: String?, screen: String?) -> String {
         if Choice(chosenSpeaker: speaker, chosenScreen: screen) != nil { return "Saved. Click the icon in the menu bar to connect." }
         if let speaker, !speaker.isEmpty, speaker == screen { return "Choose two different devices." }
-        return "Any AirPlay TV and AirPlay speaker on your network. Not in the list? Check that it is on, and that SoundSplit is allowed under System Settings › Privacy & Security › Local Network."
+        return "Any AirPlay TV and AirPlay speaker on your network. Not in the list? Check that it is on, and that PlayApart is allowed under System Settings › Privacy & Security › Local Network."
     }
     public static func note(_ result: ResetResult) -> String {
         switch result {
