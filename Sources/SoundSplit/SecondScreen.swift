@@ -40,13 +40,18 @@ enum SecondScreen {
     }
     /// The app that fills the screen, also when the person moved it there.
     static func filledBy(on device: String) -> pid_t? {
-        bounds(of: device).flatMap { owners(filling: $0).first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular } }
+        bounds(of: device).flatMap { screen in ordinary(owners { $0 == screen }) }
     }
+    /// The app that takes up most of it, also when it has left full screen.
+    static func mostlyFilledBy(on device: String) -> pid_t? {
+        bounds(of: device).flatMap { screen in ordinary(owners { isMostOf(screen, $0) }) }
+    }
+    private static func ordinary(_ apps: [pid_t]) -> pid_t? { apps.first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular } }
     /// Shows that app's window again when another desktop covers it. Off the main thread: it waits. True: it is seen.
     @discardableResult static func bringForward(_ id: pid_t, on device: String) -> Bool {
         guard let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return false }
         let element = AXUIElementCreateApplication(id)
-        func isSeen() -> Bool { bounds(of: device).map { owners(filling: $0).contains(id) } ?? false }
+        func isSeen() -> Bool { bounds(of: device).map { screen in owners { $0 == screen }.contains(id) } ?? false }
         for attempt in 0..<tries where !isSeen() {
             if attempt > 0 { DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) } }   // it may be the front app already
             AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)   // macOS goes to its desktop
@@ -54,11 +59,11 @@ enum SecondScreen {
         }
         return isSeen()
     }
-    /// The apps with a window that fills the place, on the desktop that shows now.
-    private static func owners(filling place: CGRect) -> [pid_t] {
+    /// The apps with a window at such a place, on the desktops that show now, from front to back.
+    private static func owners(_ fits: (CGRect) -> Bool) -> [pid_t] {
         let seen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
         return seen.compactMap { window in
-            guard window[kCGWindowLayer] as? Int == 0, let bounds = window[kCGWindowBounds] as? NSDictionary, CGRect(dictionaryRepresentation: bounds) == place else { return nil }
+            guard window[kCGWindowLayer] as? Int == 0, let bounds = window[kCGWindowBounds] as? NSDictionary, let place = CGRect(dictionaryRepresentation: bounds), fits(place) else { return nil }
             return window[kCGWindowOwnerPID] as? pid_t
         }
     }
@@ -83,13 +88,15 @@ enum OpenApps {
         return NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != finder && owners.contains($0.processIdentifier) }.compactMap(open)
     }
     static func filling(_ device: String) -> OpenApp? { SecondScreen.filledBy(on: device).flatMap(NSRunningApplication.init).flatMap(open) }
+    static func mostlyFilling(_ device: String) -> OpenApp? { SecondScreen.mostlyFilledBy(on: device).flatMap(NSRunningApplication.init).flatMap(open) }
+    static func bringForward(_ id: pid_t) { AXUIElementSetAttributeValue(AXUIElementCreateApplication(id), kAXFrontmostAttribute as CFString, true as CFTypeRef) }
     private static func open(_ app: NSRunningApplication) -> OpenApp? { app.localizedName.map { OpenApp(id: app.processIdentifier, name: $0) } }
 }
 
 /// The window an app had in front, or in full screen.
 struct FrontWindow {
     private static let fullScreen = "AXFullScreen"          // no constant for it in the SDK
-    private static let changeSeconds = 3.0, settle: UInt32 = 700_000, pause: UInt32 = 200_000   // µs
+    private static let answerSeconds: Float = 2, changeSeconds = 3.0, settle: UInt32 = 700_000, pause: UInt32 = 200_000   // µs
     private static let tries = 3
     private let window: AXUIElement
 
@@ -98,6 +105,7 @@ struct FrontWindow {
     static func chosen(of app: NSRunningApplication) -> FrontWindow? {
         guard Permission.isGiven else { return nil }
         let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, answerSeconds)   // an app that hangs
         for _ in 0..<tries {
             if app.isHidden { app.unhide() }
             AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)

@@ -26,7 +26,9 @@ struct Director {
 
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
     func runRepairing(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
-        let window = windowToMove(goal), first = run(goal, window, log: log)
+        if let refusal = refusal(goal) { return refusal }   // before an app comes forward for nothing
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, window = windowToMove(goal), first = run(goal, window, log: log)
+        defer { if window != nil, goal.chosen == .picture, let screen = choice.screen, let back = returnsTo(front, moved: mover?.processIdentifier, isSecondScreen: SecondScreen.isThere(screen)) { OpenApps.bringForward(back) } }
         guard first == .stuck else { return first }
         if let screen = choice.screen, now.screen != nil, SecondScreen.isThere(screen) == nil { return .needsLid(screen) }
         log("restarting AirPlay")
@@ -36,6 +38,12 @@ struct Director {
         return second == .stuck ? .stillStuck : second
     }
     func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome { run(goal, windowToMove(goal), log: log) }
+    private func refusal(_ goal: Goal) -> Outcome? {
+        let now = now, plan = steps(to: goal, from: now)
+        if plan.contains(where: \.needsControlCenter), !Permission.isGiven { return .needsPermission }
+        if let screen = choice.screen, needsLid(plan, from: now, isOnlyScreen: SecondScreen.isThere(screen) == nil) { return .needsLid(screen) }
+        return nil
+    }
     /// Looked up before the first step: later macOS's own windows are in front, or the screen is gone.
     private func windowToMove(_ goal: Goal) -> FrontWindow? {
         guard goal.picture == .secondScreen, let mover else { return nil }
@@ -44,8 +52,7 @@ struct Director {
     private func run(_ goal: Goal, _ window: FrontWindow?, log: (String) -> Void) -> Outcome {
         let before = now, plan = steps(to: goal, from: before), screens = SecondScreen.all()
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
-        if usesControlCenter, !Permission.isGiven { return .needsPermission }
-        if let screen = choice.screen, needsLid(plan, from: before, isOnlyScreen: SecondScreen.isThere(screen) == nil) { return .needsLid(screen) }
+        if let refusal = refusal(goal) { return refusal }
         if let mover, window == nil, goal.chosen == .picture, plan.contains(.moveWindow) { return .noWindow(mover.localizedName ?? "") }
         var personPicks = false   // macOS's picker is open; it looks like an open Control Center
         var follows = false       // the sound is on its way to a screen that has just connected

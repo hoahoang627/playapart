@@ -218,7 +218,7 @@ public func pictureLines(_ now: Situation, shows: Showing, there: OpenApp?, habi
     guard now.choice.screen != nil else { return [] }
     let shown = now.screen == nil ? Showing.nothing : shows, isSecond = shown == .secondScreen
     func line(_ picture: Showing, _ title: String) -> Line { Line(title: title, goal: goal(picture: picture, now, habit: habit), isOn: picture == shown) }
-    return [line(.nothing, Texts.nothing), line(.same, Texts.wholeDesktop), line(.secondScreen, isSecond ? there.map { Texts.oneApp($0.name) } ?? Texts.secondScreen : Texts.oneApp)]
+    return [line(.nothing, Texts.nothing), line(.same, Texts.wholeDesktop), line(.secondScreen, isSecond ? Texts.oneApp(there?.name) : Texts.oneApp)]
 }
 /// The apps to choose from, by name. The one that is there already changes nothing.
 public func appLines(_ now: Situation, shows: Showing, apps: [OpenApp], there: OpenApp?, habit: SoundHabit) -> [Line] {

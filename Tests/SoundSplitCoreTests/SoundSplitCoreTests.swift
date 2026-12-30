@@ -387,7 +387,7 @@ final class PermissionTests: XCTestCase {
 
 /// The menu: what the screen shows, and where the sound goes. A click on one leaves the other as it is.
 final class MenuTests: XCTestCase {
-    private let connected = [speakers, headphones, phone, tv], films = OpenApp(id: 100, name: "Films"), mail = OpenApp(id: 200, name: "mail")
+    private let connected = [speakers, headphones, phone, tv], films = OpenApp(id: 100, name: "films"), mail = OpenApp(id: 200, name: "Mail")
     private func pictures(_ now: Situation, shows: Showing = .same, there: OpenApp? = nil, habit: SoundHabit = .speaker) -> [Line] { pictureLines(now, shows: shows, there: there, habit: habit) }
     private func apps(_ now: Situation, shows: Showing = .same, open: [OpenApp]? = nil, there: OpenApp? = nil) -> [Line] { appLines(now, shows: shows, apps: open ?? [mail, films], there: there, habit: .speaker) }
 
@@ -441,7 +441,8 @@ final class MenuTests: XCTestCase {
         let now = situation(connected, current: phone), third: (Showing, OpenApp?) -> Line = { self.pictures(now, shows: $0, there: $1)[2] }
         XCTAssertEqual(third(.same, nil).title, Texts.oneApp); XCTAssertEqual(third(.same, films).title, Texts.oneApp, "it fills the Mac's screen, not the TV's own")
         XCTAssertEqual(third(.secondScreen, films).title, Texts.oneApp(films.name)); XCTAssertTrue(third(.secondScreen, films).isOn)
-        XCTAssertEqual(third(.secondScreen, nil).title, Texts.secondScreen, "an empty one")
+        XCTAssertEqual(third(.secondScreen, nil).title, Texts.oneApp(nil), "an empty one"); XCTAssertTrue(third(.secondScreen, nil).isOn)
+        XCTAssertEqual(third(.oneApp, nil).title, Texts.oneApp, "which window is mirrored, macOS doesn't say")
         XCTAssertEqual(pictures(situation([speakers, phone]), shows: .secondScreen, there: films)[2].title, Texts.oneApp, "the TV is off")
     }
     func testThePersonPicksTheApp() {   // SoundSplit never guesses it
@@ -492,6 +493,24 @@ final class RememberedScreenTests: XCTestCase {
                 XCTAssertNotNil(chosen, "\(plan)"); XCTAssertLessThan(connected ?? .max, chosen ?? .min, "\(plan)")
             }
         }
+    }
+}
+
+final class KeyboardTests: XCTestCase {
+    private let writing: Int32 = 100, film: Int32 = 200
+    func testThePersonGoesOnWhereTheyWere() {
+        XCTAssertEqual(returnsTo(writing, moved: film, isSecondScreen: true), writing); XCTAssertNil(returnsTo(film, moved: film, isSecondScreen: true), "they were in it")
+        for only in [nil, false] as [Bool?] { XCTAssertNil(returnsTo(writing, moved: film, isSecondScreen: only), "it would cover the film") }
+        XCTAssertNil(returnsTo(nil, moved: film, isSecondScreen: true)); XCTAssertNil(returnsTo(writing, moved: nil, isSecondScreen: true))
+    }
+}
+
+final class MostOfTheScreenTests: XCTestCase {
+    private let screen = CGRect(x: 1470, y: 0, width: 1920, height: 1080), menuBar = 30.0
+    func testAFilmThatLeftFullScreenIsStillThere() {
+        XCTAssertTrue(isMostOf(screen, screen)); XCTAssertTrue(isMostOf(screen, CGRect(x: screen.minX, y: menuBar, width: screen.width, height: screen.height - menuBar)))
+        XCTAssertFalse(isMostOf(screen, CGRect(x: screen.minX, y: 0, width: screen.width / 2, height: screen.height)), "half of it")
+        XCTAssertFalse(isMostOf(screen, CGRect(x: 0, y: 0, width: screen.minX, height: screen.height)), "on the Mac's own screen"); XCTAssertFalse(isMostOf(screen, .null))
     }
 }
 

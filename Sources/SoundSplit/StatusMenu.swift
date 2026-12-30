@@ -105,11 +105,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             if let screen = now.choice.screen {
                 if now.screen != nil, SecondScreen.isThere(screen) == nil { add(menu, Texts.onlyScreen(screen), nil); menu.addItem(.separator()) }
                 menu.addItem(.sectionHeader(title: Texts.showOn(screen)))
-                let there = OpenApps.filling(screen)
-                for line in pictureLines(now, shows: shows, there: there, habit: Settings.habit) {
+                for line in pictureLines(now, shows: shows, there: OpenApps.mostlyFilling(screen), habit: Settings.habit) {
                     let entry = add(menu, line)
                     guard line.goal.picture == .secondScreen, !working else { continue }
-                    entry.submenu = appList(appLines(now, shows: shows, apps: OpenApps.all(), there: there, habit: Settings.habit))
+                    entry.action = nil   // only an app in the list is a choice
+                    entry.submenu = appList(appLines(now, shows: shows, apps: OpenApps.all(), there: OpenApps.filling(screen), habit: Settings.habit))
                 }
             }
             menu.addItem(.sectionHeader(title: Texts.playOn))
@@ -177,7 +177,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
         }
     }
-    @objc private func go(_ entry: NSMenuItem) { if let line = entry.representedObject as? Line, !line.goal.changesNothing { start(line.goal, asked: true, app: line.app) } }
+    @objc private func go(_ entry: NSMenuItem) {
+        guard let line = entry.representedObject as? Line, !line.goal.changesNothing else { return }
+        if let app = line.app, NSRunningApplication(processIdentifier: app) == nil {   // it quit while the menu was open
+            outcome = .noWindow(line.title); DispatchQueue.main.async { self.item.button?.performClick(nil) }
+            return
+        }
+        start(line.goal, asked: true, app: line.app)
+    }
     @objc private func openSettings() { settings.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

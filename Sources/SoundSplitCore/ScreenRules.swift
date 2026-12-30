@@ -1,4 +1,5 @@
 // What is on the TV when it is a second screen: rules only.
+import CoreGraphics
 import Foundation
 
 /// What the screen shows, from what was known and what the Mac's displays say. "isSecondScreen" is nil when nobody can tell:
@@ -44,4 +45,14 @@ public func needsLid(_ plan: [Step], from now: Situation, isOnlyScreen: Bool) ->
 public func isRealWindow(width: Double, height: Double, alpha: Double) -> Bool {
     alpha > 0 && width >= WindowSize.leastWidth && height >= WindowSize.leastHeight && !(width == WindowSize.standIn && height == WindowSize.standIn)
 }
-public enum WindowSize { public static let leastWidth = 300.0, leastHeight = 200.0, standIn = 500.0 }
+public enum WindowSize { public static let leastWidth = 300.0, leastHeight = 200.0, standIn = 500.0, most = 0.8 }
+
+/// The app that gets the keyboard back after another one went to the screen, so that the person goes on where they were. None when
+/// it is the same app, or when the screen isn't known to be one of its own: it would cover what has just been put there.
+public func returnsTo(_ before: Int32?, moved: Int32?, isSecondScreen: Bool?) -> Int32? { isSecondScreen == true && moved != nil && before != moved ? before : nil }
+
+/// Whether a window takes up most of a screen: a film that has left full screen is still the app on the TV (1920 x 1050 of 1080).
+public func isMostOf(_ screen: CGRect, _ window: CGRect) -> Bool {
+    let common = window.intersection(screen)
+    return !common.isNull && common.width * common.height >= WindowSize.most * screen.width * screen.height
+}
