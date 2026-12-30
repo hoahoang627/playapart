@@ -26,7 +26,15 @@ struct Director {
 
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
     func runRepairing(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
-        let window = windowToMove(goal), first = run(goal, window, log: log)
+        if let refusal = refusal(goal) { return refusal }   // before an app comes forward for nothing
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, sends = goal.picture == .secondScreen && goal.chosen == .picture
+        let wasOnScreen = front.flatMap { app in choice.screen.map { SecondScreen.shows(app, on: $0) } } ?? false
+        let result = repairing(goal, windowToMove(goal), log: log)
+        if sends, let back = returnsTo(front, sent: mover?.processIdentifier, wasOnScreen: wasOnScreen, isSecondScreen: choice.screen.flatMap(SecondScreen.isThere), done: result == .done) { OpenApps.bringForward(back) }
+        return result
+    }
+    private func repairing(_ goal: Goal, _ window: FrontWindow?, log: (String) -> Void) -> Outcome {
+        let first = run(goal, window, log: log)
         guard first == .stuck else { return first }
         if let screen = choice.screen, now.screen != nil, SecondScreen.isThere(screen) == nil { return .needsLid(screen) }
         log("restarting AirPlay")
@@ -36,15 +44,21 @@ struct Director {
         return second == .stuck ? .stillStuck : second
     }
     func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome { run(goal, windowToMove(goal), log: log) }
+    private func refusal(_ goal: Goal) -> Outcome? {
+        let now = now, plan = steps(to: goal, from: now)
+        if plan.contains(where: \.needsControlCenter), !Permission.isGiven { return .needsPermission }
+        if let screen = choice.screen, needsLid(plan, from: now, isOnlyScreen: SecondScreen.isThere(screen) == nil) { return .needsLid(screen) }
+        return nil
+    }
     /// Looked up before the first step: later macOS's own windows are in front, or the screen is gone.
     private func windowToMove(_ goal: Goal) -> FrontWindow? {
-        goal.picture == .secondScreen ? mover.flatMap { FrontWindow(of: $0, inFullScreen: goal.chosen == .sound) } : nil
+        guard goal.picture == .secondScreen, let mover else { return nil }
+        return goal.chosen == .picture ? FrontWindow.chosen(of: mover) : FrontWindow(of: mover, inFullScreen: true)
     }
     private func run(_ goal: Goal, _ window: FrontWindow?, log: (String) -> Void) -> Outcome {
         let before = now, plan = steps(to: goal, from: before), screens = SecondScreen.all()
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
-        if usesControlCenter, !Permission.isGiven { return .needsPermission }
-        if let screen = choice.screen, needsLid(plan, from: before, isOnlyScreen: SecondScreen.isThere(screen) == nil) { return .needsLid(screen) }
+        if let refusal = refusal(goal) { return refusal }
         if let mover, window == nil, goal.chosen == .picture, plan.contains(.moveWindow) { return .noWindow(mover.localizedName ?? "") }
         var personPicks = false   // macOS's picker is open; it looks like an open Control Center
         var follows = false       // the sound is on its way to a screen that has just connected
@@ -60,7 +74,7 @@ struct Director {
                 _ = wait(Self.followSeconds) { now.place == .screen }
                 Thread.sleep(forTimeInterval: Self.settleSeconds); follows = false
             }
-            let outcome = perform(step, screens)
+            let outcome = step == .chooseContent(.same) && follows ? wholeDesktop(screens) : perform(step, screens)
             guard outcome == .done else {
                 for repair in recovery(from: step, to: goal, now: now, before: before) { log("putting back: \(repair)"); _ = perform(repair, screens) }
                 return outcome
@@ -114,6 +128,14 @@ struct Director {
             return wait(Self.extendSeconds) { SecondScreen.found(after: screens) || SecondScreen.isThere(screen) != false } ? .done : .noContentChoice(screen)
         case .moveWindow: return .done   // see run: it needs the window from before
         }
+    }
+    /// Just after the screen connected: it shows everything already, unless macOS remembered it as a second screen.
+    private func wholeDesktop(_ screens: Set<CGDirectDisplayID>) -> Outcome {
+        guard let screen = choice.screen else { return .done }
+        func look() -> Arrival { _ = SecondScreen.found(after: screens); return arrival(isSecondScreen: SecondScreen.isThere(screen), isMirrored: SecondScreen.isMirrored()) }
+        _ = wait(Self.extendSeconds) { look() != .notYet }
+        Thread.sleep(forTimeInterval: Self.settleSeconds)   // it can still change
+        return look() == .secondScreen ? perform(.chooseContent(.same), screens) : .done
     }
     private func disconnectScreen() -> Outcome {
         guard let screen = choice.screen else { return .done }

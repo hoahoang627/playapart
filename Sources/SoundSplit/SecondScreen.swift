@@ -8,7 +8,6 @@ import os
 enum SecondScreen {
     private static let most: UInt32 = 16
     private static let made = OSAllocatedUnfairLock<CGDirectDisplayID?>(initialState: nil)
-    private static let tries = 3, lookSeconds = 1.5
 
     static func all() -> Set<CGDirectDisplayID> {
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(most)), count: UInt32 = 0
@@ -40,25 +39,43 @@ enum SecondScreen {
     }
     /// The app that fills the screen, also when the person moved it there.
     static func filledBy(on device: String) -> pid_t? {
-        bounds(of: device).flatMap { owners(filling: $0).first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular } }
+        bounds(of: device).flatMap { screen in ordinary(owners { $0 == screen }) }
     }
-    /// Shows that app's window again when another desktop covers it. Off the main thread: it waits. True: it is seen.
-    @discardableResult static func bringForward(_ id: pid_t, on device: String) -> Bool {
-        guard let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return false }
-        let element = AXUIElementCreateApplication(id)
-        func isSeen() -> Bool { bounds(of: device).map { owners(filling: $0).contains(id) } ?? false }
-        for attempt in 0..<tries where !isSeen() {
-            if attempt > 0 { DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) } }   // it may be the front app already
-            AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)   // macOS goes to its desktop
-            Thread.sleep(forTimeInterval: lookSeconds)
+    /// Whether some displays show the same.
+    static func isMirrored() -> Bool {
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(most)), count: UInt32 = 0
+        return CGGetOnlineDisplayList(most, &ids, &count) == .success && ids.prefix(Int(count)).contains { CGDisplayIsInMirrorSet($0) != 0 }
+    }
+    /// The app has a window on it that shows now.
+    static func shows(_ app: pid_t, on device: String) -> Bool { bounds(of: device).map { screen in owners { screen.contains(CGPoint(x: $0.midX, y: $0.midY)) }.contains(app) } ?? false }
+    /// The app that takes up most of it, also when it has left full screen.
+    static func mostlyFilledBy(on device: String) -> pid_t? {
+        bounds(of: device).flatMap { screen in ordinary(owners { isMostOf(screen, $0) }) }
+    }
+    private static func ordinary(_ apps: [pid_t]) -> pid_t? { apps.first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular } }
+    /// Shows that app's window again when another desktop covers it. Off the main thread: it waits. Answers after how many seconds
+    /// it was seen for good, nil when it isn't.
+    static func keepInFront(_ id: pid_t, on device: String) -> Double? {
+        guard let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return nil }
+        let start = Date()
+        var watch = FrontWatch(at: start), seenAt: Date?
+        while true {
+            let isSeen = bounds(of: device).map { screen in owners { $0 == screen }.contains(id) } ?? false, now = Date()
+            seenAt = isSeen ? seenAt ?? now : nil
+            switch watch.see(isSeen: isSeen, isOnlyScreen: isThere(device) == nil, at: now) {
+            case .finished: return seenAt.map { $0.timeIntervalSince(start) }
+            case .wait: break
+            case .askAgain: DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) }; OpenApps.bringForward(id)   // it was the front app already
+            case .ask: OpenApps.bringForward(id)
+            }
+            Thread.sleep(forTimeInterval: FrontWatch.lookSeconds)
         }
-        return isSeen()
     }
-    /// The apps with a window that fills the place, on the desktop that shows now.
-    private static func owners(filling place: CGRect) -> [pid_t] {
+    /// The apps with a window at such a place, on the desktops that show now, from front to back.
+    private static func owners(_ fits: (CGRect) -> Bool) -> [pid_t] {
         let seen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
         return seen.compactMap { window in
-            guard window[kCGWindowLayer] as? Int == 0, let bounds = window[kCGWindowBounds] as? NSDictionary, CGRect(dictionaryRepresentation: bounds) == place else { return nil }
+            guard window[kCGWindowLayer] as? Int == 0, let bounds = window[kCGWindowBounds] as? NSDictionary, let place = CGRect(dictionaryRepresentation: bounds), fits(place) else { return nil }
             return window[kCGWindowOwnerPID] as? pid_t
         }
     }
@@ -70,13 +87,47 @@ enum SecondScreen {
     }
 }
 
+/// The apps that can go to a screen alone: they are open and have a window, on any desktop. Not the Finder: its desktop stays.
+enum OpenApps {
+    private static let finder = "com.apple.finder"
+    static func all() -> [OpenApp] {
+        let windows = CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        let owners = Set(windows.compactMap { window -> pid_t? in
+            guard window[kCGWindowLayer] as? Int == 0, let bounds = window[kCGWindowBounds] as? NSDictionary, let place = CGRect(dictionaryRepresentation: bounds),
+                  isRealWindow(width: place.width, height: place.height, alpha: window[kCGWindowAlpha] as? Double ?? 0) else { return nil }
+            return window[kCGWindowOwnerPID] as? pid_t
+        })
+        return NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != finder && owners.contains($0.processIdentifier) }.compactMap(open)
+    }
+    static func filling(_ device: String) -> OpenApp? { SecondScreen.filledBy(on: device).flatMap(NSRunningApplication.init).flatMap(open) }
+    static func mostlyFilling(_ device: String) -> OpenApp? { SecondScreen.mostlyFilledBy(on: device).flatMap(NSRunningApplication.init).flatMap(open) }
+    static func bringForward(_ id: pid_t) { AXUIElementSetAttributeValue(AXUIElementCreateApplication(id), kAXFrontmostAttribute as CFString, true as CFTypeRef) }
+    private static func open(_ app: NSRunningApplication) -> OpenApp? { app.localizedName.map { OpenApp(id: app.processIdentifier, name: $0) } }
+}
+
 /// The window an app had in front, or in full screen.
 struct FrontWindow {
     private static let fullScreen = "AXFullScreen"          // no constant for it in the SDK
-    private static let changeSeconds = 3.0, settle: UInt32 = 700_000, pause: UInt32 = 200_000   // µs
+    private static let answerSeconds: Float = 2, changeSeconds = 3.0, settle: UInt32 = 700_000, pause: UInt32 = 200_000   // µs
     private static let tries = 3
     private let window: AXUIElement
 
+    /// The window the person used last in an app chosen from the list. The app comes forward first: macOS names no windows on a
+    /// desktop that isn't shown, and of a hidden app. Off the main thread: it waits.
+    static func chosen(of app: NSRunningApplication) -> FrontWindow? {
+        guard Permission.isGiven else { return nil }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, answerSeconds)   // an app that hangs
+        for _ in 0..<tries {
+            if app.isHidden { app.unhide() }
+            AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)
+            usleep(settle)
+            guard let found = FrontWindow(of: app, inFullScreen: false) else { continue }
+            if ControlCenter.value(found.window, kAXMinimizedAttribute) as? Bool == true { AXUIElementSetAttributeValue(found.window, kAXMinimizedAttribute as CFString, false as CFTypeRef); usleep(settle) }
+            return found
+        }
+        return nil
+    }
     init?(of app: NSRunningApplication, inFullScreen: Bool) {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         let all = ControlCenter.value(element, kAXWindowsAttribute) as? [AXUIElement] ?? []

@@ -67,8 +67,11 @@ public enum Texts {
     // The menu: two lists to choose from
     public static func showOn(_ screen: String) -> String { "Show on \(screen)" }
     public static let playOn = "Play sound on"
-    static let nothing = "Nothing", wholeScreen = "Whole Mac screen", secondScreen = "Second screen"
-    static func only(_ app: String) -> String { "Only \(app)" }
+    static let nothing = "Nothing", wholeDesktop = "Whole desktop", oneApp = "Only one app"
+    static func oneApp(_ name: String?) -> String { "\(oneApp): \(name ?? "none yet")" }
+    /// With the lid closed, a click can change nothing that one sees.
+    public static func onlyScreen(_ screen: String) -> String { "“\(screen)” is the Mac's only screen now. To use both, open the lid" }
+    public static let noApps = "No app to show"
     static let bracket = " ("
     static func notByAirPlay(_ name: String) -> String { name + bracket + "not by AirPlay)" }
     /// Behind a speaker that isn't connected: macOS drops the screen when it is.
@@ -82,7 +85,7 @@ public enum Texts {
         case .notStopped(let name): return "The picture on “\(name)” didn't stop. Stop it in Control Center › Screen Mirroring"
         case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
         case .windowNotMoved(let name): return "“\(name)” is a second screen now, but the window didn't go there. Drag it over the edge of the Mac's screen"
-        case .noWindow(let name): return "“\(name)” has no open window to show. Go to the film's window, then choose it again"
+        case .noWindow(let name): return "SoundSplit couldn't reach a window of “\(name)”. Click that window once, then choose it again"
         case .needsLid(let name): return "Open the Mac's lid first. “\(name)” goes dark for a moment, and the Mac would fall asleep"
         case .noContentChoice(let name): return "macOS didn't open its choice. In Control Center › Screen Mirroring, choose what “\(name)” shows"
         case .stuck: return "The Mac's AirPlay is stuck. Choose it again to restart AirPlay"

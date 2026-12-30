@@ -71,8 +71,8 @@ Click the icon. The menu has two lists, and a click in one leaves the other as i
 | Show on *TV* | |
 |---|---|
 | **Nothing** | The picture stops, and the TV leaves AirPlay. |
-| **Whole Mac screen** | The TV shows the same as the Mac. |
-| **Only** *app* | The app you are using goes to the TV in full screen, and [the Mac stays free](#one-app-on-the-tv) for other things. |
+| **Whole desktop** | The TV shows the same as your Mac's screen: every window, and everything you do. |
+| **Only one app** | Opens a list of your open apps. The one you pick goes to the TV in full screen, and [the Mac stays free](#one-app-on-the-tv) for other things. |
 
 | Play sound on | |
 |---|---|
@@ -80,7 +80,7 @@ Click the icon. The menu has two lists, and a click in one leaves the other as i
 | *TV* | While the TV is connected. |
 | *The Mac's other outputs* | The Mac's own speakers, headphones and the like. |
 
-A tick in each list shows how it is now. What isn't connected yet is connected, so after a restart one click on **Whole Mac screen** brings the picture to the TV and the sound to your speaker. If you last chose the TV for the sound, it goes there instead; if you last chose the Mac's own speakers, it stays there. Headphones stay headphones.
+A tick in each list shows how it is now. What isn't connected yet is connected, so after a restart one click on **Whole desktop** brings the picture to the TV and the sound to your speaker. If you last chose the TV for the sound, it goes there instead; if you last chose the Mac's own speakers, it stays there. Headphones stay headphones.
 
 The icon shows where the sound is: a filled speaker for your speaker, a TV for the TV, an empty speaker for anything else, and an hourglass while it connects.
 
@@ -92,14 +92,14 @@ The icon shows where the sound is: a filled speaker for your speaker, a TV for t
 
 For a film on the TV while you do something else on the Mac:
 
-1. Go to the film's window, so that it is in front.
-2. Click the icon and choose **Only** *app*.
+1. Click the icon and point at **Only one app**.
+2. Pick the app with the film, for example your browser. If it has several windows, the one you used last goes to the TV.
 
 SoundSplit connects the TV if it isn't connected yet, makes it a second screen and moves the window there, in full screen. It takes about 10 seconds. The Mac's own screen is free then, and the sound stays where it is.
 
 - **A film that is in full screen already** stays so. Otherwise click the film's own full-screen button once, on the TV.
 - **The pointer** gets to the TV over the edge of the Mac's screen. macOS decides which edge: System Settings › Displays › **Arrange**.
-- **Another app:** go to its window and choose it in the menu.
+- **Another app:** pick it in the same list. An app without an open window isn't in the list.
 - **To end it,** choose **Nothing**. macOS brings the windows back to the Mac.
 - **If the speaker has to be connected first,** the TV goes dark for a moment. If the film was in full screen there, SoundSplit moves it back afterwards.
 - While the TV connects, it shows your whole screen for a few seconds.
@@ -108,7 +108,7 @@ If the picture drops, SoundSplit doesn't bring it back by itself, because it wou
 
 ### With the lid closed
 
-The TV is the Mac's only screen then, and macOS puts your usual desktop on it, in front of the film. SoundSplit brings the film back to the front after about two seconds. It does so once each time you close the lid, so you can still go to another window.
+The TV is the Mac's only screen then, and macOS puts your usual desktop on it, in front of the film. SoundSplit brings the film back to the front; you may see the desktop for about a second. It does so once each time you close the lid, so you can still go to another window.
 
 - **Keep the Mac plugged in.** With the lid closed, macOS needs the power adapter to stay awake.
 - **Open the lid before you disconnect the TV.** Without the TV the Mac has no screen then, and it falls asleep. For the same reason SoundSplit asks you to open the lid when it would have to disconnect the TV for a moment.
@@ -117,8 +117,8 @@ The TV is the Mac's only screen then, and macOS puts your usual desktop on it, i
 
 For a meeting in a room whose TV supports AirPlay:
 
-1. Open the presentation, so that PowerPoint is in front.
-2. Click the icon and choose **Only Microsoft PowerPoint**.
+1. Open the presentation in PowerPoint.
+2. Click the icon, point at **Only one app** and pick **Microsoft PowerPoint**.
 3. Start the slide show as usual.
 
 The slides fill the TV. PowerPoint's presenter view, with your notes, the timer and the next slide, opens on the Mac. If they are the wrong way round, click **Swap Displays** at the top of the presenter view.
@@ -145,7 +145,7 @@ SoundSplit watches the connection in the background and repairs it:
 | What happens | What SoundSplit does |
 |---|---|
 | The TV connects and macOS takes the sound along to it | Moves the sound back to your speaker. |
-| The picture drops | If SoundSplit had connected it (you chose **Whole Mac screen** since SoundSplit started or the Mac woke up): waits 10 seconds, asks the TV whether it is switched on, and connects it again. It tries once. **This works with Samsung TVs only**: others don't say whether they are on, and SoundSplit never risks turning on a TV you switched off. With those, choose it in the menu again. |
+| The picture drops | If SoundSplit had connected it (you chose **Whole desktop** since SoundSplit started or the Mac woke up): waits 10 seconds, asks the TV whether it is switched on, and connects it again. It tries once. **This works with Samsung TVs only**: others don't say whether they are on, and SoundSplit never risks turning on a TV you switched off. With those, choose it in the menu again. |
 | The speaker's connection is dead (its name is there, but no sound comes) | Asks whether to repair it, because the picture goes dark for about 20 seconds. It looks every 2 minutes while nothing plays. |
 | macOS shows "Could not connect to" your speaker or TV after a try | Presses OK. |
 
@@ -183,7 +183,7 @@ Don't change the receiver app's settings while it is playing: that can leave the
 | "The Mac's AirPlay is stuck" | Choose it again and let SoundSplit restart AirPlay: the picture stops for about 20 seconds. If that doesn't help, restart the Mac. |
 | The picture comes back although I stopped it | Stop it in Control Center, or stop it once more: SoundSplit doesn't bring it back a second time within 2 minutes. Or switch off **Keep them connected**. |
 | The picture on the TV didn't stop | Stop it in Control Center › Screen Mirroring. |
-| The TV went dark and stays dark | Choose **Whole Mac screen** again, or choose the TV in Control Center › Screen Mirroring. |
+| The TV went dark and stays dark | Choose **Whole desktop** again, or choose the TV in Control Center › Screen Mirroring. |
 | The film is gone when I close the lid | See [With the lid closed](#with-the-lid-closed). Another window came to the front: open the lid, or go to the film's app with Command-Tab. |
 | I choose something and only the Settings window opens | SoundSplit isn't allowed to connect devices yet: [allow it](#allow-it-to-connect-devices-once), then choose the line again. |
 | It can't connect the speaker | Connect both once by hand in Control Center: first the speaker under Sound, then the TV under Screen Mirroring. From then on SoundSplit can move the sound. |

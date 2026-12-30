@@ -163,8 +163,8 @@ public func steps(to goal: Goal, from now: Situation) -> [Step] {
         return speakerFirst + (stops ? (goal.sound == .speaker ? move : []) + [.disconnectScreen] : []) + move
     }
     let connects = now.screen == nil || !speakerFirst.isEmpty, isChosen = goal.chosen == .picture
-    // Connected anew it shows everything: what else it should show comes at once.
-    let chooses = connects ? goal.picture != .same : isChosen
+    // Connected anew it shows what macOS remembers, everything or a second screen: what it should show comes at once.
+    let chooses = connects || isChosen
     return speakerFirst + (connects ? [.connectScreen] : []) + (chooses ? [.chooseContent(goal.picture)] : [])
         + (connects || !isChosen ? move : []) + (goal.picture == .secondScreen && (connects || isChosen) ? [.moveWindow] : [])   // macOS took it back to the Mac
 }
@@ -188,7 +188,14 @@ public func recovery(from failed: Step, to goal: Goal, now: Situation, before: S
     let isNew = now.screen != nil && now.screen?.id != before.screen?.id   // connected by these steps
     switch failed {
     case .chooseSpeaker: return goal.picture == .same && now.screen == nil ? [.connectScreen] : []   // the picture at least
-    case .connectScreen, .chooseContent: return isNew && goal.picture != .same ? [.disconnectScreen] : []   // it shows everything
+    case .connectScreen, .chooseContent:
+        guard isNew else { return [] }
+        guard goal.picture == .same else { return [.disconnectScreen] }   // it shows everything
+        switch goal.sound {   // an empty desktop, but the sound goes where it was wanted
+        case .speaker: return now.speaker != nil ? [.moveSoundToSpeaker] : []
+        case .output(let uid, let name): return [.moveSoundTo(uid: uid, name: name)]
+        case .screen, nil: return []
+        }
     case .moveSoundToSpeaker:
         if before.place == .elsewhere, let old = before.current { return [.moveSoundTo(uid: old.uid, name: old.name)] }
         return now.screen != nil ? [.moveSoundToScreen] : []
@@ -199,24 +206,34 @@ public func recovery(from failed: Step, to goal: Goal, now: Situation, before: S
     }
 }
 
+/// An open app that can go to the screen alone. "id": its process.
+public struct OpenApp: Equatable {
+    public let id: Int32, name: String
+    public init(id: Int32, name: String) { self.id = id; self.name = name }
+}
 /// A line of the menu that changes something.
 public struct Line: Equatable {
     public let title: String
     public let goal: Goal
-    public let isOn: Bool   // this is how it is now
+    public let isOn: Bool        // this is how it is now
+    public var app: Int32? = nil // the one that goes to the screen
 }
-/// What the screen shows; none without a TV. "front": the app that the person works in; "there": the one that fills a second
-/// screen now. That one app is mirrored isn't offered (a window in full screen or behind another one leaves the TV empty),
-/// and has no tick: macOS doesn't say it.
-public func pictureLines(_ now: Situation, shows: Showing, front: String?, there: String?, habit: SoundHabit) -> [Line] {
+/// What the screen shows; none without a TV. "there": the app that fills a second screen now. Behind the line of the second
+/// screen is the list of apps (appLines): SoundSplit never guesses one. That one app is mirrored isn't offered (a window in full
+/// screen or behind another one leaves the TV empty), and has no tick: macOS doesn't say it.
+public func pictureLines(_ now: Situation, shows: Showing, there: OpenApp?, habit: SoundHabit) -> [Line] {
     guard now.choice.screen != nil else { return [] }
-    let shown = now.screen == nil ? Showing.nothing : shows
+    let shown = now.screen == nil ? Showing.nothing : shows, isSecond = shown == .secondScreen
     func line(_ picture: Showing, _ title: String) -> Line { Line(title: title, goal: goal(picture: picture, now, habit: habit), isOn: picture == shown) }
-    let lines = [line(.nothing, Texts.nothing), line(.same, Texts.wholeScreen)]
-    guard shown == .secondScreen else { return lines + [line(.secondScreen, front.map(Texts.only) ?? Texts.secondScreen)] }
-    let isNow = Line(title: there.map(Texts.only) ?? Texts.secondScreen, goal: Goal(.secondScreen, nil, chosen: .sound), isOn: true)   // nothing to do
-    guard let front, front != there else { return lines + [isNow] }
-    return lines + [isNow, Line(title: Texts.only(front), goal: goal(picture: .secondScreen, now, habit: habit), isOn: false)]
+    return [line(.nothing, Texts.nothing), line(.same, Texts.wholeDesktop), line(.secondScreen, isSecond ? Texts.oneApp(there?.name) : Texts.oneApp)]
+}
+/// The apps to choose from, by name. The one that is there already changes nothing.
+public func appLines(_ now: Situation, shows: Showing, apps: [OpenApp], there: OpenApp?, habit: SoundHabit) -> [Line] {
+    let there = now.screen != nil && shows == .secondScreen ? there : nil, missing = there.map { apps.contains($0) ? [] : [$0] } ?? []
+    return (apps + missing).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.map { app in
+        let isOn = app == there
+        return Line(title: app.name, goal: isOn ? Goal(.secondScreen, nil, chosen: .sound) : goal(picture: .secondScreen, now, habit: habit), isOn: isOn, app: app.id)
+    }
 }
 /// Where the sound goes: the speaker, also while it isn't connected, the screen while it shows something, then the Mac's
 /// other outputs. One with the speaker's name is the same device connected in another way.
@@ -239,3 +256,6 @@ public func goal(_ words: [String], _ now: Situation, shows: Showing, habit: Sou
     default: return nil
     }
 }
+
+/// The name of a case without what it carries: what the log may say, because it names no device and no app.
+public func kind(_ value: Any) -> String { String(describing: value).prefix { $0 != "(" }.description }
