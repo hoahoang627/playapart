@@ -108,7 +108,7 @@ If the picture drops, SoundSplit doesn't bring it back by itself, because it wou
 
 ### With the lid closed
 
-The TV is the Mac's only screen then, and macOS puts your usual desktop on it, in front of the film. SoundSplit brings the film back to the front after about two seconds. It does so once each time you close the lid, so you can still go to another window.
+The TV is the Mac's only screen then, and macOS puts your usual desktop on it, in front of the film. SoundSplit brings the film back to the front; you may see the desktop for about a second. It does so once each time you close the lid, so you can still go to another window.
 
 - **Keep the Mac plugged in.** With the lid closed, macOS needs the power adapter to stay awake.
 - **Open the lid before you disconnect the TV.** Without the TV the Mac has no screen then, and it falls asleep. For the same reason SoundSplit asks you to open the lid when it would have to disconnect the TV for a moment.

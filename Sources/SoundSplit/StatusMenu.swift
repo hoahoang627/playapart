@@ -18,7 +18,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var choices = 0   // the person's; a newer one ends a repair that is still waiting
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
-    private static let lidSeconds = 1.5          // for macOS to arrange its windows after the lid was closed
     private static let log = Logger(subsystem: "com.hoahoang.soundsplit", category: "menu")   // no names in it
     private var director: Director? { Settings.choice.map { Director(choice: $0) } }
 
@@ -54,7 +53,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let isThere = SecondScreen.isThere(screen)
         keeper.displays(isSecondScreen: isThere)
         guard let app = lid.see(isSecondScreen: isThere, filledBy: SecondScreen.filledBy(on: screen), at: Date()), Permission.isGiven else { return }
-        worker.asyncAfter(deadline: .now() + Self.lidSeconds) { SecondScreen.bringForward(app, on: screen) }
+        worker.async {
+            let seconds = SecondScreen.keepInFront(app, on: screen)
+            Self.log.notice("lid closed: the app is back after \(seconds ?? -1, format: .fixed(precision: 1), privacy: .public) s")
+        }
     }
 
     // Keeping it connected. The rules are in Keeper; a dark picture is never made without asking.

@@ -8,7 +8,6 @@ import os
 enum SecondScreen {
     private static let most: UInt32 = 16
     private static let made = OSAllocatedUnfairLock<CGDirectDisplayID?>(initialState: nil)
-    private static let tries = 3, lookSeconds = 1.5
 
     static func all() -> Set<CGDirectDisplayID> {
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(most)), count: UInt32 = 0
@@ -54,17 +53,23 @@ enum SecondScreen {
         bounds(of: device).flatMap { screen in ordinary(owners { isMostOf(screen, $0) }) }
     }
     private static func ordinary(_ apps: [pid_t]) -> pid_t? { apps.first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular } }
-    /// Shows that app's window again when another desktop covers it. Off the main thread: it waits. True: it is seen.
-    @discardableResult static func bringForward(_ id: pid_t, on device: String) -> Bool {
-        guard let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return false }
-        let element = AXUIElementCreateApplication(id)
-        func isSeen() -> Bool { bounds(of: device).map { screen in owners { $0 == screen }.contains(id) } ?? false }
-        for attempt in 0..<tries where !isSeen() {
-            if attempt > 0 { DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) } }   // it may be the front app already
-            AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)   // macOS goes to its desktop
-            Thread.sleep(forTimeInterval: lookSeconds)
+    /// Shows that app's window again when another desktop covers it. Off the main thread: it waits. Answers after how many seconds
+    /// it was seen for good, nil when it isn't.
+    static func keepInFront(_ id: pid_t, on device: String) -> Double? {
+        guard let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return nil }
+        let start = Date()
+        var watch = FrontWatch(at: start), seenAt: Date?
+        while true {
+            let isSeen = bounds(of: device).map { screen in owners { $0 == screen }.contains(id) } ?? false, now = Date()
+            seenAt = isSeen ? seenAt ?? now : nil
+            switch watch.see(isSeen: isSeen, at: now) {
+            case .finished: return seenAt.map { $0.timeIntervalSince(start) }
+            case .wait: break
+            case .askAgain: DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) }; OpenApps.bringForward(id)   // it was the front app already
+            case .ask: OpenApps.bringForward(id)
+            }
+            Thread.sleep(forTimeInterval: FrontWatch.lookSeconds)
         }
-        return isSeen()
     }
     /// The apps with a window at such a place, on the desktops that show now, from front to back.
     private static func owners(_ fits: (CGRect) -> Bool) -> [pid_t] {

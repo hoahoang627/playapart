@@ -508,6 +508,19 @@ final class RememberedScreenTests: XCTestCase {
     }
 }
 
+final class FrontWatchTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 0), atOnce = 0.0, soon = FrontWatch.lookSeconds
+    private lazy var watch = FrontWatch(at: start)
+    private func see(_ isSeen: Bool, after seconds: Double) -> FrontWatch.Move { watch.see(isSeen: isSeen, at: start.addingTimeInterval(seconds)) }
+    func testTheFilmIsAskedForAtOnce() {
+        XCTAssertEqual(see(false, after: atOnce), .ask); XCTAssertEqual(see(false, after: soon), .wait, "macOS is changing the desktop")
+        XCTAssertEqual(see(false, after: FrontWatch.againSeconds + soon), .askAgain); XCTAssertEqual(see(false, after: FrontWatch.againSeconds + 2 * soon), .wait)
+        XCTAssertEqual(see(true, after: 2 * FrontWatch.againSeconds), .wait)
+    }
+    func testADesktopThatComesALittleLaterIsNoticed() { XCTAssertEqual(see(true, after: atOnce), .wait); XCTAssertEqual(see(false, after: soon), .ask) }
+    func testAfterAWhileThePersonMayGoAnywhere() { for seen in [true, false] { XCTAssertEqual(see(seen, after: FrontWatch.watchSeconds), .finished) } }
+}
+
 final class KeyboardTests: XCTestCase {
     private let writing: Int32 = 100, film: Int32 = 200
     private func back(_ before: Int32?, sent: Int32?, wasOnScreen: Bool = false, isSecondScreen: Bool? = true, done: Bool = true) -> Int32? { returnsTo(before, sent: sent, wasOnScreen: wasOnScreen, isSecondScreen: isSecondScreen, done: done) }
