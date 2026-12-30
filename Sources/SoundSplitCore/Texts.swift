@@ -52,25 +52,17 @@ public enum Texts {
     public static let restartPrompt = "SoundSplit wants to restart the Mac's AirPlay."
     public static let quit = "Quit SoundSplit"
     public static let working = "Connecting…"
-    private static let noOutput = "none"
-
-    public static func state(_ now: Situation) -> String {
-        let sound = now.outputs.first { $0.id == now.currentID }?.name ?? noOutput
-        return "Sound: \(sound)" + (now.choice.screen.map { "   Picture on \($0): \(now.screen == nil ? "no" : "yes")" } ?? "")
-    }
-    public static func secondScreen(_ now: Situation, front: String?) -> String {
-        let screen = now.choice.screen ?? noOutput
-        return front.map { "Move “\($0)” to \(screen), as a second screen" } ?? "Use \(screen) as a second screen"
-    }
-    public static func oneApp(_ now: Situation) -> String { "Show only one app on \(now.choice.screen ?? noOutput)…" }
-    public static func notByAirPlay(_ name: String) -> String { "\(name) (not by AirPlay)" }
-    /// Above the lines for only sound.
-    public static func soundOnly(_ now: Situation) -> String { "Only sound" + (now.choice.screen.map { ", no picture on \($0)" } ?? "") }
-    public static func soundOnSpeaker(_ now: Situation, content: Content? = nil) -> String {
-        let blinks = now.screen != nil && steps(to: .soundOnSpeaker, from: now).contains(.chooseSpeaker)
-        return "Sound on \(now.choice.speaker), picture on \(now.choice.screen ?? noOutput)" + (blinks ? (content == .oneApp ? " (you pick the app again)" : " (the picture goes dark for a moment)") : "")
-    }
-    public static func soundOnScreen(_ now: Situation) -> String { "Sound and picture on \(now.choice.screen ?? noOutput)" }
+    // The menu's first group, below the TV's name
+    public static func shows(_ screen: String) -> String { "\(screen) shows" }
+    public static let nothing = "Nothing", sameAsMac = "The same as the Mac", oneApp = "One window or app of your choice…"
+    public static func toSecondScreen(_ app: String) -> String { "“\(app)” in full screen, the Mac stays free" }
+    public static let secondScreen = "A second screen, the Mac stays free"
+    public static func moveThere(_ app: String) -> String { "Move “\(app)” there" }
+    // Its second has the title speakerLabel
+    static let bracket = " ("
+    static func notByAirPlay(_ name: String) -> String { name + bracket + "not by AirPlay)" }
+    /// Behind a speaker that isn't connected: macOS drops the screen when it is.
+    static func meanwhile(_ shows: Showing) -> String { bracket + (shows == .oneApp ? "you pick the app again)" : "the TV goes dark for a moment)") }
     public static func message(_ outcome: Outcome) -> String? {
         switch outcome {
         case .done: return nil
@@ -81,7 +73,7 @@ public enum Texts {
         case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
         case .windowNotMoved(let name): return "“\(name)” is a second screen now, but the window didn't go there. Drag it over the edge of the Mac's screen"
         case .noContentChoice(let name): return "macOS didn't open its choice. In Control Center › Screen Mirroring, choose what “\(name)” shows"
-        case .stuck: return "The Mac's AirPlay is stuck. Choose the line again to restart it"
+        case .stuck: return "The Mac's AirPlay is stuck. Choose it again to restart AirPlay"
         case .stillStuck: return "AirPlay is still stuck. Switch the speaker off and on, or restart the Mac"
         }
     }

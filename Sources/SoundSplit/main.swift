@@ -5,8 +5,13 @@ import SoundSplitCore
 enum Option { static let status = "--status", look = "--look", devices = "--devices", permission = "--permission", go = "--go", choose = "--choose", login = "--login", helper = "--helper", restart = "--restart-airplay", power = "--tv-power", drawSettings = "--draw-settings", prefix = "--" }
 enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
+func show(_ now: Situation) {
+    let shows = shown(.same, isSecondScreen: now.choice.screen.flatMap(SecondScreen.bounds) != nil)   // one app: only the menu bar's copy knows
+    if let screen = now.choice.screen { print(Texts.shows(screen)); show(pictureLines(now, shows: shows, front: nil, habit: Settings.habit)) }
+    print(Texts.speakerLabel); show(soundLines(now, shows: shows))
+}
 func show(_ lines: [Line]) { lines.forEach { print(($0.isOn ? "✓ " : "  ") + $0.title) } }
-let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.go) \(Target.oneApp) | \(Option.go) \(Target.secondScreen) [<app>] | \(Option.go) \(Target.soundOnly) [<output>] | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
+let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.tv) \(Target.pictures.keys.sorted().joined(separator: "|")) [<app>] | \(Option.go) \(Target.sound) <output> | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
 
@@ -17,23 +22,22 @@ func chosen() -> Director {
 
 switch arguments.first {
 case Option.status:
-    let now = chosen().now
-    print(Texts.state(now)); show(lines(now)); print(Texts.soundOnly(now) + ":"); show(soundOnlyLines(now)); exit(ExitCode.done)
+    show(chosen().now); exit(ExitCode.done)
 case Option.devices:
     let nearby = NearbyDevices(); var names: Set<String> = []
     nearby.start { names = $0 }; RunLoop.main.run(until: Date().addingTimeInterval(searchSeconds))
     offered(nearby: names, chosen: nil, thisMac: nil).forEach { print($0) }; exit(ExitCode.done)
 case Option.permission: print(Permission.isGiven ? Texts.permissionGiven : Texts.permissionMissing); exit(Permission.isGiven ? ExitCode.done : ExitCode.failed)
 case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
-case Option.go where !values.isEmpty:
+case Option.go where values.count == 2 || values.count == 3:   // the third: the app that goes to a second screen
     var director = chosen()
-    let app = values.first == Target.secondScreen && values.count == 2 ? values[1] : nil   // the app in front is Terminal
-    director.front = app.flatMap { name in NSWorkspace.shared.runningApplications.first { $0.localizedName == name && $0.activationPolicy == .regular } }
-    guard let goal = goal(app == nil ? values : [values[0]], director.now) else { fputs(usage + "\n", stderr); exit(ExitCode.usage) }
+    if values.count == 3 { director.front = NSWorkspace.shared.runningApplications.first { $0.localizedName == values[2] && $0.activationPolicy == .regular } }
+    let now = director.now, shows = shown(.same, isSecondScreen: now.choice.screen.flatMap(SecondScreen.bounds) != nil)
+    guard let goal = goal(Array(values.prefix(2)), now, shows: shows, habit: Settings.habit) else { fputs(usage + "\n", stderr); exit(ExitCode.usage) }
     let outcome = director.runRepairing(goal) { print($0) }
-    print(Texts.message(outcome) ?? "done"); print(Texts.state(director.now)); exit(outcome == .done ? ExitCode.done : ExitCode.failed)
+    print(Texts.message(outcome) ?? "done"); show(director.now); exit(outcome == .done ? ExitCode.done : ExitCode.failed)
 case Option.choose where values.count == 2:
-    Settings.speaker = values[0]; Settings.screen = values[1] == Target.none ? Choice.noScreen : values[1]; print(Texts.state(chosen().now)); exit(ExitCode.done)
+    Settings.speaker = values[0]; Settings.screen = values[1] == Target.none ? Choice.noScreen : values[1]; show(chosen().now); exit(ExitCode.done)
 case Option.login where values == [Switch.on] || values == [Switch.off]:
     let wanted = values == [Switch.on], isOn = LoginItem.set(wanted)
     print("\(Texts.openAtLogin): \(isOn ? Switch.on : Switch.off)"); exit(isOn == wanted ? ExitCode.done : ExitCode.failed)

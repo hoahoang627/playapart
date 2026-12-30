@@ -53,7 +53,7 @@ final class KeeperTests: XCTestCase {
     }
     func testFollowedSoundIsMovedBackOnce() {
         _ = see(noScreen, after: 60)
-        XCTAssertEqual(see(onScreen, after: 70), .moveSoundBack)
+        XCTAssertEqual(see(onScreen, after: 70), .moveSoundBack(.soundOnSpeaker))
         XCTAssertEqual(see(onScreen, after: 71), .nothing)
     }
     func testNotNowIsNotAskedAgainForThisConnection() {
@@ -68,7 +68,7 @@ final class KeeperTests: XCTestCase {
     }
     func testSoundThatFollowedTheScreenMovesBack() {
         _ = see(noScreen, after: 60)
-        XCTAssertEqual(see(onScreen, after: 70), .moveSoundBack)
+        XCTAssertEqual(see(onScreen, after: 70), .moveSoundBack(.soundOnSpeaker))
     }
     func testAChoiceInTheMenuIsNotUndone() {
         _ = see(noScreen, clicked: true, after: 60)
@@ -102,34 +102,35 @@ final class KeeperTests: XCTestCase {
     func testOneAppNeverComesBackAsTheWholeScreen() {   // what the person meant to keep to themselves
         keeper.starting(.show(.oneApp), from: noScreen); keeper.reached(.show(.oneApp)); _ = see(split, after: 60)
         XCTAssertEqual(see(noScreen, after: 200), .nothing)
-        for goal in [Goal.soundOnSpeaker, .soundOnScreen] {   // also after another line, which only moved the sound
+        for goal in [Goal(.oneApp, .speaker, chosen: .sound), Goal(.oneApp, .screen, chosen: .sound)] {   // also after another line, which only moved the sound
             keeper.starting(.show(.oneApp), from: noScreen); keeper.reached(.show(.oneApp)); _ = see(split, after: 300)
-            keeper.starting(goal, from: split); keeper.reached(goal); _ = see(goal == .soundOnSpeaker ? split : onScreen, after: 310)
-            XCTAssertNotNil(keeper.content)
+            keeper.starting(goal, from: split); keeper.reached(goal); _ = see(goal.sound == .speaker ? split : onScreen, after: 310)
+            XCTAssertEqual(keeper.shows, .oneApp)
             XCTAssertEqual(see(noScreen, after: 900), .nothing)
         }
     }
     func testTheWholeScreenCountsAgainOnceOneAppIsGone() {
         keeper.starting(.show(.oneApp), from: noScreen); keeper.reached(.show(.oneApp)); _ = see(split, after: 60); _ = see(noScreen, after: 200)
-        XCTAssertNotNil(keeper.content, "one look without the screen can be a passing one")
+        XCTAssertEqual(keeper.shows, .oneApp, "one look without the screen can be a passing one")
         keeper.starting(.soundOnSpeaker, from: noScreen); keeper.reached(.soundOnSpeaker); _ = see(split, after: 210)
         XCTAssertEqual(see(noScreen, after: 900), .reconnectScreen(.soundOnSpeaker))
     }
     func testASecondScreenIsNotBroughtBackAsAMirror() {
         keeper.starting(.show(.secondScreen), from: noScreen); keeper.reached(.show(.secondScreen)); _ = see(split, after: 60)
-        XCTAssertEqual(keeper.content, .secondScreen)
+        XCTAssertEqual(keeper.shows, .secondScreen)
         XCTAssertEqual(see(noScreen, after: 900), .nothing)
     }
     func testABlinkDoesNotForgetTheOneApp() {
         keeper.starting(.show(.oneApp), from: noScreen); keeper.reached(.show(.oneApp)); _ = see(split, after: 60)
         _ = see(noScreen, after: 61); _ = see(split, after: 62)
-        keeper.starting(.soundOnSpeaker, from: split); keeper.reached(.soundOnSpeaker, connectedScreen: false); _ = see(split, after: 70)
+        let goal = Goal(.oneApp, .speaker, chosen: .sound)
+        keeper.starting(goal, from: split); keeper.reached(goal, connectedScreen: false); _ = see(split, after: 70)
         XCTAssertEqual(see(noScreen, after: 900), .nothing)
     }
     func testOnlySoundEndsTheOneApp() {
         keeper.starting(.show(.oneApp), from: noScreen); keeper.reached(.show(.oneApp)); _ = see(split, after: 60)
-        keeper.starting(.soundOnly, from: split); XCTAssertNotNil(keeper.content, "it is still there")
-        keeper.reached(.soundOnly); XCTAssertNil(keeper.content)
+        keeper.starting(.soundOnly, from: split); XCTAssertEqual(keeper.shows, .oneApp, "it is still there")
+        keeper.reached(.soundOnly); XCTAssertEqual(keeper.shows, .same)
     }
     func testAPictureThatWasThereIsNotTakenForOurs() {   // it may show something chosen in Control Center
         keeper = Keeper(); _ = see(split, after: 0)
@@ -151,7 +152,7 @@ final class KeeperTests: XCTestCase {
     }
     func testASpeakerInUseIsLearnedAgainAfterSleep() {
         keeper.reached(.soundOnly); keeper.forget(); _ = see(noScreen, after: 60)
-        XCTAssertEqual(keeper.wanted, .soundOnly)
+        XCTAssertEqual(keeper.wanted, Goal(.nothing, .speaker, chosen: .sound))
         XCTAssertTrue(keeper.shouldCheckSpeaker(noScreen, isPlaying: false))
     }
     func testASpeakerInUseWithoutATVIsCheckedToo() {

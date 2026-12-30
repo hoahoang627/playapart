@@ -25,28 +25,28 @@ struct Director {
     }
 
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
-    /// "content": what the screen shows; connected anew it shows everything, so that is chosen again.
-    func runRepairing(_ goal: Goal, content: Content? = nil, log: (String) -> Void = { _ in }) -> Outcome {
-        let first = run(goal, content: content, log: log)
+    func runRepairing(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
+        let first = run(goal, log: log)
         guard first == .stuck else { return first }
         log("restarting AirPlay")
         guard AirPlayReset.restart() == .restarted else { return first }
         Thread.sleep(forTimeInterval: Self.restartSeconds)
-        let second = run(goal, content: content, log: log)
+        let second = run(goal, log: log)
         return second == .stuck ? .stillStuck : second
     }
-    func run(_ goal: Goal, content: Content? = nil, log: (String) -> Void = { _ in }) -> Outcome {
-        let before = now, plan = steps(to: goal, from: before, content: content)
+    func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
+        let before = now, plan = steps(to: goal, from: before)
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
         if usesControlCenter, !Permission.isGiven { return .needsPermission }
         var personPicks = false   // macOS's picker is open; it looks like an open Control Center
         defer { if usesControlCenter { if !personPicks { ControlCenter.close() }; AirPlayMessages.close(about: choice) } }
-        let window = goal == .show(.secondScreen) ? front.flatMap(FrontWindow.init) : nil   // before macOS's own windows open
+        let window = plan.contains(.moveWindow) ? front.flatMap(FrontWindow.init) : nil   // before macOS's own windows open
         for step in plan {
             log("\(step)")
             if step == .moveWindow {
-                guard let window, let screen = choice.screen else { continue }
-                guard let place = SecondScreen.bounds(of: screen), window.move(to: place) else { return .windowNotMoved(screen) }
+                guard front != nil, let screen = choice.screen else { continue }
+                guard let window, let place = SecondScreen.bounds(of: screen), window.move(to: place) else { return .windowNotMoved(screen) }
+                SecondScreen.remember(on: screen)
                 continue
             }
             let outcome = perform(step)
@@ -94,12 +94,13 @@ struct Director {
                   wait(Self.connectSeconds, for: { AudioOutputs.currentID() == target.id }) else { return .notConnected(name) }
             return .done
         case .disconnectScreen: return disconnectScreen()
-        case .chooseContent(let content):
+        case .chooseContent(let picture):
             guard let screen = choice.screen else { return .notFound(Texts.noScreen) }
-            if content == .secondScreen, SecondScreen.bounds(of: screen) != nil { return .done }
+            if picture == .secondScreen, SecondScreen.bounds(of: screen) != nil { return .done }
             let before = SecondScreen.all()
-            guard ControlCenter.choose(content, on: screen) else { return .noContentChoice(screen) }
-            guard content == .secondScreen else { return .done }
+            guard ControlCenter.choose(picture, on: screen) else { return .noContentChoice(screen) }
+            if picture == .same { return wait(Self.extendSeconds) { SecondScreen.bounds(of: screen) == nil } ? .done : .noContentChoice(screen) }
+            guard picture == .secondScreen else { return .done }
             return wait(Self.extendSeconds) { SecondScreen.found(after: before) || SecondScreen.bounds(of: screen) != nil } ? .done : .noContentChoice(screen)
         case .moveWindow: return .done   // see run: it needs the window from before
         }

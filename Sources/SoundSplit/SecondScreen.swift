@@ -7,6 +7,8 @@ import os
 enum SecondScreen {
     private static let most: UInt32 = 16
     private static let made = OSAllocatedUnfairLock<CGDirectDisplayID?>(initialState: nil)
+    private static let filling = OSAllocatedUnfairLock<pid_t?>(initialState: nil)   // the app last seen in full screen there
+    private static let tries = 3, lookSeconds = 1.5
 
     static func all() -> Set<CGDirectDisplayID> {
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(most)), count: UInt32 = 0
@@ -23,6 +25,32 @@ enum SecondScreen {
         let there = all(), known = made.withLock { $0 }
         guard let id = known.flatMap({ there.contains($0) ? $0 : nil }) ?? named(device), CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay else { return nil }
         return CGDisplayBounds(id)
+    }
+    /// Remembers which app fills the screen, also when the person moved it there. Nobody does: the last one stays, because
+    /// this look can come just when the lid is closed.
+    static func remember(on device: String) {
+        guard let place = bounds(of: device), let id = owners(filling: place).first(where: { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular }) else { return }
+        filling.withLock { $0 = id }
+    }
+    /// Shows that app's window again when another desktop covers it. Off the main thread: it waits. True: it is seen.
+    static func bringForward(on device: String) -> Bool {
+        guard let id = filling.withLock({ $0 }), let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return false }
+        let element = AXUIElementCreateApplication(id)
+        for attempt in 0..<tries {
+            if let place = bounds(of: device), owners(filling: place).contains(id) { return true }
+            if attempt > 0 { DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) } }   // it may be the front app already
+            AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)   // macOS goes to its desktop
+            Thread.sleep(forTimeInterval: lookSeconds)
+        }
+        return bounds(of: device).map { owners(filling: $0).contains(id) } ?? false
+    }
+    /// The apps with a window that fills the place, on the desktop that shows now.
+    private static func owners(filling place: CGRect) -> [pid_t] {
+        let seen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        return seen.compactMap { window in
+            guard window[kCGWindowLayer] as? Int == 0, let bounds = window[kCGWindowBounds] as? NSDictionary, CGRect(dictionaryRepresentation: bounds) == place else { return nil }
+            return window[kCGWindowOwnerPID] as? pid_t
+        }
     }
     private static func named(_ device: String) -> CGDirectDisplayID? {
         func look() -> CGDirectDisplayID? {   // macOS adds "(AirPlay)" to the name
