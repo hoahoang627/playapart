@@ -2,11 +2,27 @@
 
 **Film or slides on your TV, sound on any phone or speaker with AirPlay, and your Mac stays free.**
 
+![A Mac sends the picture to a TV and the sound to a phone or a speaker, while the Mac stays free](docs/soundsplit.png)
+
+[**Download for Mac**](https://github.com/hoahoang627/soundsplit/releases/latest) · [User guide](docs/guide.md) · free and open source
+
 [![test](https://github.com/hoahoang627/soundsplit/actions/workflows/test.yml/badge.svg)](https://github.com/hoahoang627/soundsplit/actions/workflows/test.yml)
 
 SoundSplit is a small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on any phone or speaker with AirPlay; or slides on the meeting room's TV and your notes on the Mac.
 
 macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also put just one app on the TV in full screen while the Mac stays free, also with the lid closed, or send only the sound, without a TV.
+
+## Questions people ask
+
+**Can a Mac AirPlay video to the TV and audio to a different speaker?** Yes. macOS can keep both connections, but only when they are made in the right order. SoundSplit does that with one click.
+
+**Why does my TV disconnect when I change the sound output?** Control Center can treat a new AirPlay speaker as a replacement for the TV and end the mirroring. SoundSplit connects the speaker first and the TV second, then moves only the sound.
+
+**Can I use my Mac while a film plays on the TV?** Yes. Go to the film's window and choose **Only** and the app's name in SoundSplit's menu. The film goes to the TV in full screen, and the Mac's screen is free.
+
+**Can I show PowerPoint slides on the TV and keep my notes on the Mac?** Yes: [slides on the TV, notes on the Mac](docs/guide.md#slides-on-the-tv-notes-on-the-mac).
+
+**Can my phone be the speaker?** Yes, if it can receive AirPlay. An Android phone does with a [receiver app](docs/guide.md#a-phone-or-tablet-as-the-speaker).
 
 ## What it works with
 
