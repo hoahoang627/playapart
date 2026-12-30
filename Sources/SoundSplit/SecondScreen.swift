@@ -70,6 +70,22 @@ enum SecondScreen {
     }
 }
 
+/// The apps that can go to a screen alone: they are open and have a window, on any desktop. Not the Finder: its desktop stays.
+enum OpenApps {
+    private static let finder = "com.apple.finder"
+    static func all() -> [OpenApp] {
+        let windows = CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        let owners = Set(windows.compactMap { window -> pid_t? in
+            guard window[kCGWindowLayer] as? Int == 0, let bounds = window[kCGWindowBounds] as? NSDictionary, let place = CGRect(dictionaryRepresentation: bounds),
+                  isRealWindow(width: place.width, height: place.height, alpha: window[kCGWindowAlpha] as? Double ?? 0) else { return nil }
+            return window[kCGWindowOwnerPID] as? pid_t
+        })
+        return NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != finder && owners.contains($0.processIdentifier) }.compactMap(open)
+    }
+    static func filling(_ device: String) -> OpenApp? { SecondScreen.filledBy(on: device).flatMap(NSRunningApplication.init).flatMap(open) }
+    private static func open(_ app: NSRunningApplication) -> OpenApp? { app.localizedName.map { OpenApp(id: app.processIdentifier, name: $0) } }
+}
+
 /// The window an app had in front, or in full screen.
 struct FrontWindow {
     private static let fullScreen = "AXFullScreen"          // no constant for it in the SDK
@@ -77,6 +93,21 @@ struct FrontWindow {
     private static let tries = 3
     private let window: AXUIElement
 
+    /// The window the person used last in an app chosen from the list. The app comes forward first: macOS names no windows on a
+    /// desktop that isn't shown, and of a hidden app. Off the main thread: it waits.
+    static func chosen(of app: NSRunningApplication) -> FrontWindow? {
+        guard Permission.isGiven else { return nil }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        for _ in 0..<tries {
+            if app.isHidden { app.unhide() }
+            AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)
+            usleep(settle)
+            guard let found = FrontWindow(of: app, inFullScreen: false) else { continue }
+            if ControlCenter.value(found.window, kAXMinimizedAttribute) as? Bool == true { AXUIElementSetAttributeValue(found.window, kAXMinimizedAttribute as CFString, false as CFTypeRef); usleep(settle) }
+            return found
+        }
+        return nil
+    }
     init?(of app: NSRunningApplication, inFullScreen: Bool) {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         let all = ControlCenter.value(element, kAXWindowsAttribute) as? [AXUIElement] ?? []

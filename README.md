@@ -18,7 +18,7 @@ macOS can do this, but it doesn't make it easy: choosing another AirPlay device 
 
 **Why does my TV disconnect when I change the sound output?** Control Center can treat a new AirPlay speaker as a replacement for the TV and end the mirroring. SoundSplit connects the speaker first and the TV second, then moves only the sound.
 
-**Can I use my Mac while a film plays on the TV?** Yes. Go to the film's window and choose **Only** and the app's name in SoundSplit's menu. The film goes to the TV in full screen, and the Mac's screen is free.
+**Can I use my Mac while a film plays on the TV?** Yes. Choose **Only one app** in SoundSplit's menu and pick the app with the film. The film goes to the TV in full screen, and the Mac's screen is free.
 
 **Can I show PowerPoint slides on the TV and keep my notes on the Mac?** Yes: [slides on the TV, notes on the Mac](docs/guide.md#slides-on-the-tv-notes-on-the-mac).
 

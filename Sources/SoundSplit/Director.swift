@@ -38,7 +38,8 @@ struct Director {
     func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome { run(goal, windowToMove(goal), log: log) }
     /// Looked up before the first step: later macOS's own windows are in front, or the screen is gone.
     private func windowToMove(_ goal: Goal) -> FrontWindow? {
-        goal.picture == .secondScreen ? mover.flatMap { FrontWindow(of: $0, inFullScreen: goal.chosen == .sound) } : nil
+        guard goal.picture == .secondScreen, let mover else { return nil }
+        return goal.chosen == .picture ? FrontWindow.chosen(of: mover) : FrontWindow(of: mover, inFullScreen: true)
     }
     private func run(_ goal: Goal, _ window: FrontWindow?, log: (String) -> Void) -> Outcome {
         let before = now, plan = steps(to: goal, from: before), screens = SecondScreen.all()

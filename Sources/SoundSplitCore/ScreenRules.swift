@@ -38,3 +38,10 @@ public struct LidWatch {
 
 /// Whether these steps would leave the Mac without any screen: with the lid closed it would fall asleep half way.
 public func needsLid(_ plan: [Step], from now: Situation, isOnlyScreen: Bool) -> Bool { isOnlyScreen && now.screen != nil && plan.contains(.chooseSpeaker) }
+
+/// Whether a window in macOS's list is one that a person sees as a window: apps also keep bars and empty stand-ins there
+/// (1920 x 30 and exactly 500 x 500, seen on macOS 27.3.1).
+public func isRealWindow(width: Double, height: Double, alpha: Double) -> Bool {
+    alpha > 0 && width >= WindowSize.leastWidth && height >= WindowSize.leastHeight && !(width == WindowSize.standIn && height == WindowSize.standIn)
+}
+public enum WindowSize { public static let leastWidth = 300.0, leastHeight = 200.0, standIn = 500.0 }

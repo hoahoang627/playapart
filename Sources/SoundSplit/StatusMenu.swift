@@ -1,10 +1,12 @@
 // The menu bar icon and its menu.
 import AppKit
 import SoundSplitCore
+import os
 
 final class StatusMenu: NSObject, NSMenuDelegate {
     private static let icons: [Place: String] = [.speaker: "hifispeaker.fill", .screen: "tv", .elsewhere: "hifispeaker"]
     private static let workingIcon = "hourglass", appName = "SoundSplit"
+    private static let iconSize = 16.0   // points, as in macOS's own menus
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let worker = DispatchQueue(label: "soundsplit.steps")
     private let reader = DispatchQueue(label: "soundsplit.outputs")   // CoreAudio can answer slowly while AirPlay connects
@@ -17,10 +19,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
     private static let lidSeconds = 1.5          // for macOS to arrange its windows after the lid was closed
+    private static let log = Logger(subsystem: "com.hoahoang.soundsplit", category: "menu")   // no names in it
     private var director: Director? { Settings.choice.map { Director(choice: $0) } }
-    /// The app the person works in: a click on the menu bar icon doesn't change it.
-    private static var front: NSRunningApplication? { NSWorkspace.shared.frontmostApplication.flatMap { $0.activationPolicy == .regular ? $0 : nil } }
-
 
     override init() {
         super.init()
@@ -103,9 +103,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             lookAtScreens()
             let shows = keeper.shows
             if let screen = now.choice.screen {
+                if now.screen != nil, SecondScreen.isThere(screen) == nil { add(menu, Texts.onlyScreen(screen), nil); menu.addItem(.separator()) }
                 menu.addItem(.sectionHeader(title: Texts.showOn(screen)))
-                let there = SecondScreen.filledBy(on: screen).flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
-                pictureLines(now, shows: shows, front: Self.front?.localizedName, there: there, habit: Settings.habit).forEach { add(menu, $0) }
+                let there = OpenApps.filling(screen)
+                for line in pictureLines(now, shows: shows, there: there, habit: Settings.habit) {
+                    let entry = add(menu, line)
+                    guard line.goal.picture == .secondScreen, !working else { continue }
+                    entry.submenu = appList(appLines(now, shows: shows, apps: OpenApps.all(), there: there, habit: Settings.habit))
+                }
             }
             menu.addItem(.sectionHeader(title: Texts.playOn))
             soundLines(now, shows: shows).forEach { add(menu, $0) }
@@ -116,9 +121,20 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         add(menu, Texts.settings, #selector(openSettings))
         add(menu, Texts.quit, #selector(quit))
     }
-    private func add(_ menu: NSMenu, _ line: Line) {
+    @discardableResult private func add(_ menu: NSMenu, _ line: Line) -> NSMenuItem {
         let entry = add(menu, line.title, working ? nil : #selector(go(_:)))
-        entry.representedObject = line.goal; entry.state = line.isOn ? .on : .off
+        entry.representedObject = line; entry.state = line.isOn ? .on : .off
+        return entry
+    }
+    private func appList(_ lines: [Line]) -> NSMenu {
+        let list = NSMenu(); list.autoenablesItems = false
+        for line in lines {
+            let icon = line.app.flatMap(NSRunningApplication.init)?.icon
+            icon?.size = NSSize(width: Self.iconSize, height: Self.iconSize)
+            add(list, line).image = icon
+        }
+        if lines.isEmpty { add(list, Texts.noApps, nil) }
+        return list
     }
     @discardableResult private func add(_ menu: NSMenu, _ title: String, _ action: Selector?) -> NSMenuItem {
         let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
@@ -126,22 +142,26 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(entry)
         return entry
     }
+    private static func write(_ step: String) { log.notice("step: \(kind(step), privacy: .public)") }
     private func showIcon() {
         let symbol = working ? Self.workingIcon : Self.icons[situation?.place ?? .elsewhere]!
         item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: Self.appName)
         item.button?.setAccessibilityTitle(Self.appName)
     }
     /// "asked": the person's own click. Else a repair: it never restarts AirPlay and opens no window by itself.
-    private func start(_ goal: Goal, asked: Bool) {
+    private func start(_ goal: Goal, asked: Bool, app: pid_t? = nil) {
         guard !working, !settings.isRestarting, var director else { return }
         let filling = director.choice.screen.flatMap(SecondScreen.filledBy)   // when the screen is connected anew, that goes back there
-        director.mover = goal.chosen == .picture ? Self.front : filling.flatMap { NSRunningApplication(processIdentifier: $0) }
+        director.mover = (goal.chosen == .picture ? app : filling).flatMap(NSRunningApplication.init)
         if asked { choices += 1 }
         let shown = keeper.shows
         keeper.starting(goal, from: situation ?? director.now)
         working = true; settings.connecting(true); showIcon()
         worker.async {
-            let before = director.now, result = asked ? director.runRepairing(goal) : director.run(goal), after = director.now
+            let before = director.now
+            Self.log.notice("start: \(kind(goal.picture), privacy: .public), chosen \(kind(goal.chosen), privacy: .public), asked \(asked), only screen \(before.choice.screen.map { SecondScreen.isThere($0) == nil } ?? false)")
+            let result = asked ? director.runRepairing(goal, log: Self.write) : director.run(goal, log: Self.write), after = director.now
+            Self.log.notice("end: \(kind(result), privacy: .public)")
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result
                 if asked, result == .done, let habit = habit(after: goal) { Settings.habit = habit }
@@ -157,7 +177,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
         }
     }
-    @objc private func go(_ entry: NSMenuItem) { if let goal = entry.representedObject as? Goal, !goal.changesNothing { start(goal, asked: true) } }
+    @objc private func go(_ entry: NSMenuItem) { if let line = entry.representedObject as? Line, !line.goal.changesNothing { start(line.goal, asked: true, app: line.app) } }
     @objc private func openSettings() { settings.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

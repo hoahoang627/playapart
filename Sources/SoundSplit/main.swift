@@ -7,13 +7,14 @@ enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
 func show(_ now: Situation) {
     let shows = shown(.same, isSecondScreen: now.choice.screen.map(SecondScreen.isThere) ?? false)   // one app: only the menu bar's copy knows
-    if let screen = now.choice.screen { 
-        let there = SecondScreen.filledBy(on: screen).flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
-        print(Texts.showOn(screen)); show(pictureLines(now, shows: shows, front: nil, there: there, habit: Settings.habit))
+    if let screen = now.choice.screen {
+        let there = OpenApps.filling(screen)
+        print(Texts.showOn(screen)); show(pictureLines(now, shows: shows, there: there, habit: Settings.habit))
+        show(appLines(now, shows: shows, apps: OpenApps.all(), there: there, habit: Settings.habit), under: true)
     }
     print(Texts.playOn); show(soundLines(now, shows: shows))
 }
-func show(_ lines: [Line]) { lines.forEach { print(($0.isOn ? "✓ " : "  ") + $0.title) } }
+func show(_ lines: [Line], under: Bool = false) { lines.forEach { print((under ? "    " : "") + ($0.isOn ? "✓ " : "  ") + $0.title) } }
 let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.tv) \(Target.pictures.keys.sorted().joined(separator: "|")) [<app>] | \(Option.go) \(Target.sound) <output> | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
