@@ -476,6 +476,12 @@ final class SecondScreenTests: XCTestCase {
         }
         XCTAssertEqual(shown(.secondScreen, isSecondScreen: false), .same, "changed in Control Center"); XCTAssertEqual(shown(.oneApp, isSecondScreen: false), .oneApp)
     }
+    func testTheMacsOwnScreenIsNeverTakenForTheTV() {
+        let mac: UInt32 = 1, tv: UInt32 = 56, monitor: UInt32 = 3
+        XCTAssertEqual(appeared([mac, tv], after: [mac], builtIn: [mac]), tv)
+        XCTAssertNil(appeared([mac, tv], after: [tv], builtIn: [mac]), "it copied the Mac before: the TV was the only active display")
+        XCTAssertNil(appeared([mac, monitor, tv], after: [mac], builtIn: [mac]), "two new ones"); XCTAssertNil(appeared([mac], after: [mac], builtIn: [mac]))
+    }
     func testTheFilmComesForwardOnceForEachClosing() {
         XCTAssertNil(see(true, film, after: 0))
         XCTAssertEqual(see(nil, after: 1000), film)

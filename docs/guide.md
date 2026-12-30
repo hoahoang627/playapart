@@ -96,7 +96,7 @@ For a film on the TV while you do something else on the Mac:
 1. Go to the film's window, so that it is in front.
 2. Click the icon and choose **"***app***" in full screen, the Mac stays free**.
 
-SoundSplit connects the TV if it isn't connected yet, makes it a second screen and moves the window there, in full screen. It takes about 10 seconds. The Mac's own screen is free then, and the sound stays where it is.
+SoundSplit connects the TV if it isn't connected yet, makes it a second screen and moves the window there, in full screen. It takes about 10 seconds. A film that is in full screen already stays so; otherwise click the film's own full-screen button once, on the TV. The Mac's own screen is free then, and the sound stays where it is.
 
 - **The pointer** gets to the TV over the edge of the Mac's screen. macOS decides which edge: System Settings › Displays › **Arrange**.
 - **Another app:** go to its window and choose **Move "***app***" there**.

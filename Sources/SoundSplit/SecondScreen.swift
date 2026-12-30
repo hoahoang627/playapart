@@ -1,6 +1,7 @@
 // The TV as a second screen, and moving a window there.
 import AppKit
 import ApplicationServices
+import SoundSplitCore
 import os
 
 /// The display of a TV that is a second screen: the one that appeared when SoundSplit made it so, else one with its name.
@@ -15,7 +16,8 @@ enum SecondScreen {
         return Set(ids.prefix(Int(count)))
     }
     static func found(after before: Set<CGDirectDisplayID>) -> Bool {
-        guard let new = all().subtracting(before).first else { return false }
+        let now = all()
+        guard let new = appeared(now, after: before, builtIn: now.filter { CGDisplayIsBuiltin($0) != 0 }) else { return false }
         made.withLock { $0 = new }
         return true
     }
@@ -28,7 +30,7 @@ enum SecondScreen {
     }
     private static func display(of device: String) -> CGDirectDisplayID? {
         let there = all(), known = made.withLock { $0 }
-        guard let id = known.flatMap({ there.contains($0) ? $0 : nil }) ?? named(device), CGDisplayIsInMirrorSet(id) == 0 else { return nil }
+        guard let id = named(device) ?? known.flatMap({ there.contains($0) ? $0 : nil }), there.contains(id), CGDisplayIsInMirrorSet(id) == 0 else { return nil }
         return id
     }
     /// All displays, also those that only repeat another one.
@@ -72,7 +74,7 @@ enum SecondScreen {
 struct FrontWindow {
     private static let fullScreen = "AXFullScreen"          // no constant for it in the SDK
     private static let changeSeconds = 3.0, settle: UInt32 = 700_000, pause: UInt32 = 200_000   // µs
-    private static let tries = 3   // just after a move an app can ignore the wish for full screen (Chrome, 2026-12-30)
+    private static let tries = 3
     private let window: AXUIElement
 
     init?(of app: NSRunningApplication, inFullScreen: Bool) {
@@ -82,17 +84,30 @@ struct FrontWindow {
                 ?? ControlCenter.value(element, kAXFocusedWindowAttribute).map({ $0 as! AXUIElement }) ?? all.first else { return nil }
         window = found
     }
-    /// To the middle of that place, then full screen there: on a screen of its own, where the Mac's stays free.
-    func move(to place: CGRect) -> Bool {
-        if isFullScreen { set(false); guard wait({ !isFullScreen }) else { return false }; usleep(Self.settle) }
-        var origin = place.origin, size = place.size
-        guard let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return false }
+    /// To that place, in full screen: on a screen of its own, where the Mac's stays free. macOS often takes a full-screen
+    /// window there by itself; then it stays as it is, because a film in it would lose its own full screen.
+    func move(to place: () -> CGRect?) -> Bool {
+        func isThere() -> Bool { origin.flatMap { point in place().map { $0.contains(point) } } ?? false }
+        for _ in 0..<Self.tries {   // the screens can still be changing, and an app can ignore a wish just after a move
+            usleep(Self.settle)
+            if isFullScreen {
+                if isThere() { return true }
+                set(false)
+                guard wait({ !isFullScreen }) else { continue }
+                usleep(Self.settle)
+            }
+            guard put(to: place()), wait(isThere) else { continue }
+            usleep(Self.settle)
+            guard NSScreen.screensHaveSeparateSpaces else { return true }   // full screen would darken the Mac's own screen
+            set(true)
+            if wait({ isFullScreen }), isThere() { return true }
+        }
+        return isThere()
+    }
+    private func put(to place: CGRect?) -> Bool {
+        guard var origin = place?.origin, var size = place?.size, let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return false }
         AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
         AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
-        guard wait({ self.origin.map(place.contains) ?? false }) else { return false }
-        usleep(Self.settle)
-        guard NSScreen.screensHaveSeparateSpaces else { return true }   // full screen would darken the Mac's own screen
-        for _ in 0..<Self.tries { set(true); if wait({ isFullScreen }) { break } }
         return true
     }
     private var isFullScreen: Bool { ControlCenter.value(window, Self.fullScreen) as? Bool ?? false }

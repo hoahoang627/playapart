@@ -10,6 +10,14 @@ public func shown(_ known: Showing, isSecondScreen: Bool?) -> Showing {
     return known == .oneApp ? .oneApp : .same
 }
 
+/// The TV among the displays when it has just become a second screen, for the time until macOS gives its name. While it shows
+/// the same as the Mac, the TV can be the only active display, and the one that then appears is the Mac's own (macOS 27.3.1,
+/// 2026-12-30). nil: nobody can tell, so its name has to.
+public func appeared(_ now: Set<UInt32>, after before: Set<UInt32>, builtIn: Set<UInt32>) -> UInt32? {
+    let new = now.subtracting(before)
+    return new.count == 1 && new.isDisjoint(with: builtIn) ? new.first : nil
+}
+
 /// With the lid closed the TV is the Mac's only screen. macOS then shows the usual desktop on it, and the film, in full screen
 /// on a desktop of its own, is hidden behind that (macOS 27.3.1, 2026-12-30).
 public struct LidWatch {

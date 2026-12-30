@@ -41,7 +41,7 @@ struct Director {
         goal.picture == .secondScreen ? mover.flatMap { FrontWindow(of: $0, inFullScreen: goal.chosen == .sound) } : nil
     }
     private func run(_ goal: Goal, _ window: FrontWindow?, log: (String) -> Void) -> Outcome {
-        let before = now, plan = steps(to: goal, from: before)
+        let before = now, plan = steps(to: goal, from: before), screens = SecondScreen.all()
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
         if usesControlCenter, !Permission.isGiven { return .needsPermission }
         if let screen = choice.screen, needsLid(plan, from: before, isOnlyScreen: SecondScreen.isThere(screen) == nil) { return .needsLid(screen) }
@@ -53,16 +53,16 @@ struct Director {
             log("\(step)")
             if step == .moveWindow {
                 guard let window, let screen = choice.screen else { continue }
-                guard let place = SecondScreen.bounds(of: screen), window.move(to: place) else { return .windowNotMoved(screen) }
+                guard window.move(to: { SecondScreen.bounds(of: screen) }) else { return .windowNotMoved(screen) }
                 continue
             }
             if follows, !step.needsControlCenter {   // what the screen shows comes first: until then it is everything
                 _ = wait(Self.followSeconds) { now.place == .screen }
                 Thread.sleep(forTimeInterval: Self.settleSeconds); follows = false
             }
-            let outcome = perform(step)
+            let outcome = perform(step, screens)
             guard outcome == .done else {
-                for repair in recovery(from: step, to: goal, now: now, before: before) { log("putting back: \(repair)"); _ = perform(repair) }
+                for repair in recovery(from: step, to: goal, now: now, before: before) { log("putting back: \(repair)"); _ = perform(repair, screens) }
                 return outcome
             }
             if step == .connectScreen { follows = true }
@@ -86,7 +86,8 @@ struct Director {
         case .lost: return "page not reached"
         }
     }
-    private func perform(_ step: Step) -> Outcome {
+    /// "screens": the displays before the first step; a second screen is new among them.
+    private func perform(_ step: Step, _ screens: Set<CGDirectDisplayID>) -> Outcome {
         switch step {
         case .chooseSpeaker:
             let outcome = connect(.sound(device: choice.speaker), choice.speaker) { now.speaker != nil }
@@ -107,11 +108,10 @@ struct Director {
         case .chooseContent(let picture):
             guard let screen = choice.screen else { return .notFound(Texts.noScreen) }
             if picture == .secondScreen, SecondScreen.isThere(screen) == true { return .done }
-            let before = SecondScreen.all()
             guard ControlCenter.choose(picture, on: screen) else { return .noContentChoice(screen) }
             if picture == .same { return wait(Self.extendSeconds) { SecondScreen.isThere(screen) != true } ? .done : .noContentChoice(screen) }
             guard picture == .secondScreen else { return .done }
-            return wait(Self.extendSeconds) { SecondScreen.found(after: before) || SecondScreen.isThere(screen) != false } ? .done : .noContentChoice(screen)
+            return wait(Self.extendSeconds) { SecondScreen.found(after: screens) || SecondScreen.isThere(screen) != false } ? .done : .noContentChoice(screen)
         case .moveWindow: return .done   // see run: it needs the window from before
         }
     }
