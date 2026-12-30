@@ -89,7 +89,7 @@ Normally the TV shows everything on your Mac's screen. To show only a film's win
 1. Click the icon and choose **Show only one app on** *TV***…**. SoundSplit connects the TV if it isn't connected yet.
 2. macOS asks what to show. Move the pointer over a window and click **Mirror Window** or **Mirror Application**.
 
-The sound stays on your speaker if it was there. To pick another app, choose the line again.
+The sound stays where it is. To pick another app, choose the line again.
 
 **While the TV connects, it shows your whole screen for a few seconds,** until you have picked something: macOS starts that way. If you cancel, the whole screen stays on the TV. Choose a device under **Only sound** to stop it.
 
