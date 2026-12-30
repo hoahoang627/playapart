@@ -53,3 +53,17 @@ public func nextMove(to page: Page, seeing controls: [Control], looksOnPage: Int
     if controls.contains(where: { page.openers.contains($0.identifier) }) { return .openPage }
     return .openOrClose
 }
+
+/// macOS's own words on its buttons for what a screen shows: keys in Control Center's texts (seen on macOS 27.3.1).
+public enum ContentWords {
+    public static let folder = "/System/Library/CoreServices/ControlCenter.app/Contents/Resources/"
+    public static let page = "ScreenMirroring.loctable", question = "ScreenMirroringAlert.loctable"
+    public static let open = ["Choose Content", "Change"]     // the button beside a connected screen; the second is its older name
+    /// "Start Mirroring" is never pressed: it can mean the whole screen.
+    public static let oneApp = "Window or App", pick = "Choose Window or App"
+
+    /// A text in all languages: which one Control Center uses doesn't matter then.
+    public static func all(_ keys: [String], in table: [String: Any]) -> Set<String> {
+        Set(table.values.compactMap { $0 as? [String: Any] }.flatMap { language in keys.compactMap { language[$0] as? String } }.filter { !$0.isEmpty })   // nothing would fit every button without a text
+    }
+}

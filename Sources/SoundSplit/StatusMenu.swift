@@ -49,30 +49,31 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         case .reconnectScreen(let goal):
             let choicesBefore = choices
             worker.asyncAfter(deadline: .now() + Self.switchOffSeconds) { [weak self] in
-                guard ScreenPower.isOn(now.choice.screen) == true else { return }   // off, or nobody knows: the person's click
-                DispatchQueue.main.async { if let self, self.mayRepair, self.choices == choicesBefore, self.situation?.screen == nil { self.start(goal, asked: false) } }
+                guard now.choice.screen.flatMap(ScreenPower.isOn) == true else { return }   // off, or nobody knows: the person's click
+                DispatchQueue.main.async { if let self, self.mayRepair, self.choices == choicesBefore, Settings.choice == now.choice, self.situation?.screen == nil { self.start(goal, asked: false) } }
             }
         }
     }
     private func checkSpeaker() {
-        guard mayRepair, let director else { return }
+        guard mayRepair, let director, let goal = keeper.wanted else { return }
         let keeper = keeper
         reader.async {
             let now = director.now
             guard let speaker = now.speaker, keeper.shouldCheckSpeaker(now, isPlaying: AudioOutputs.isPlaying(speaker)), AudioOutputs.start(speaker) == .refused else { return }
-            DispatchQueue.main.async { if self.mayRepair { self.offerRepair(now) } }
+            DispatchQueue.main.async { if self.mayRepair { self.offerRepair(goal, now) } }
         }
     }
-    private func offerRepair(_ now: Situation) {
+    /// "goal": what it should be like afterwards.
+    private func offerRepair(_ goal: Goal, _ now: Situation) {
         guard mayRepair else { return }
         asking = true
         let question = NSAlert()
-        question.messageText = Texts.deadSpeaker(now.choice.speaker); question.informativeText = Texts.repairExplained
+        question.messageText = Texts.deadSpeaker(now.choice.speaker); question.informativeText = Texts.repairExplained(hasPicture: goal.needsScreen)
         question.addButton(withTitle: Texts.repair); question.addButton(withTitle: Texts.notNow)
         NSApp.activate(ignoringOtherApps: true)
         let isWanted = question.runModal() == .alertFirstButtonReturn
         asking = false
-        if isWanted { start(.soundOnSpeaker, asked: true) } else { keeper.decline(now); refresh() }
+        if isWanted { start(goal, asked: true) } else { keeper.decline(now); refresh() }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -82,8 +83,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             add(menu, working ? Texts.working : Texts.state(now), nil)
             if !working, let message = Texts.message(outcome) { add(menu, message, nil) }
             menu.addItem(.separator())
-            add(menu, Texts.soundOnSpeaker(now), working ? nil : #selector(soundOnSpeaker), on: now.place == .speaker)
-            add(menu, Texts.soundOnScreen(now), working ? nil : #selector(soundOnScreen), on: now.place == .screen)
+            lines(now).forEach { add(menu, $0) }
+            menu.addItem(.sectionHeader(title: Texts.soundOnly(now)))
+            soundOnlyLines(now).forEach { add(menu, $0) }
         } else {
             add(menu, Texts.chooseBoth, nil)
         }
@@ -91,10 +93,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         add(menu, Texts.settings, #selector(openSettings))
         add(menu, Texts.quit, #selector(quit))
     }
-    private func add(_ menu: NSMenu, _ title: String, _ action: Selector?, on: Bool = false) {
+    private func add(_ menu: NSMenu, _ line: Line) {
+        let entry = add(menu, line.title, working ? nil : #selector(go(_:)))
+        entry.representedObject = line.goal; entry.state = line.isOn ? .on : .off
+    }
+    @discardableResult private func add(_ menu: NSMenu, _ title: String, _ action: Selector?) -> NSMenuItem {
         let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        entry.target = self; entry.isEnabled = action != nil; entry.state = on ? .on : .off
+        entry.target = self; entry.isEnabled = action != nil
         menu.addItem(entry)
+        return entry
     }
     private func showIcon() {
         let symbol = working ? Self.workingIcon : Self.icons[situation?.place ?? .elsewhere]!
@@ -105,13 +112,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func start(_ goal: Goal, asked: Bool) {
         guard !working, !settings.isRestarting, let director else { return }
         if asked { choices += 1 }
+        keeper.starting(goal)
         working = true; settings.connecting(true); showIcon()
+        let showsOneApp = keeper.showsOneApp
         worker.async {
-            let result = asked ? director.runRepairing(goal) : director.run(goal), after = director.now
+            let result = asked ? director.runRepairing(goal, showsOneApp: showsOneApp) : director.run(goal), after = director.now
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result
                 if result == .done { self.keeper.reached(goal) }
-                guard asked else { if result == .stuck { self.offerRepair(after) }; return self.refresh() }
+                guard asked else { if result == .stuck { self.offerRepair(goal, after) }; return self.refresh() }
                 self.refresh()
                 switch reaction(to: result) {
                 case .nothing: break
@@ -121,8 +130,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
         }
     }
-    @objc private func soundOnSpeaker() { start(.soundOnSpeaker, asked: true) }
-    @objc private func soundOnScreen() { start(.soundOnScreen, asked: true) }
+    @objc private func go(_ entry: NSMenuItem) { if let goal = entry.representedObject as? Goal { start(goal, asked: true) } }
     @objc private func openSettings() { settings.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

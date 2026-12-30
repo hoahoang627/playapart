@@ -5,7 +5,7 @@
 # UNIVERSAL=1: for Apple silicon and Intel (needs Xcode, not only its command line tools). --version: prints the version.
 set -eu
 cd "$(dirname "$0")"
-APP_NAME=SoundSplit; HELPER_NAME=SoundSplitHelper; BUNDLE_ID=com.hoahoang.soundsplit; HELPER_ID=$BUNDLE_ID.helper; VERSION=1.0.2; OLDEST_MACOS=14.0
+APP_NAME=SoundSplit; HELPER_NAME=SoundSplitHelper; BUNDLE_ID=com.hoahoang.soundsplit; HELPER_ID=$BUNDLE_ID.helper; VERSION=1.1.0; OLDEST_MACOS=14.0
 DEVELOPMENT_CERTIFICATE="Apple Development"; AD_HOC=-
 APP=".build/$APP_NAME.app"
 if [ "${1:-}" = "--version" ]; then echo "$VERSION"; exit 0; fi

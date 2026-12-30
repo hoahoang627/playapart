@@ -4,7 +4,7 @@
 
 A small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on a speaker, a stereo or a phone.
 
-macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound.
+macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also show just one app on the TV, or send only the sound, without a TV.
 
 ## What it works with
 
@@ -45,9 +45,9 @@ Without an Apple developer certificate on your Mac the app is signed for this Ma
 ## Use
 
 1. Turn on your AirPlay TV and speaker, and open SoundSplit.
-2. In **Settings**, choose the speaker under **Sound on** and the TV under **Picture on**.
+2. In **Settings**, choose the speaker under **Sound on** and the TV under **Picture on**, or **No TV, only sound**.
 3. Click **Allow…** and follow the steps, so that SoundSplit may connect the devices. On macOS 27.3 and later you add it by hand; the [guide](docs/guide.md#allow-it-to-connect-devices-once) shows each step.
-4. Click the speaker icon in the menu bar and choose **Sound on …, picture on …**.
+4. Click the speaker icon in the menu bar and choose **Sound on …, picture on …**, or a device under **Only sound**.
 
 The **[user guide](docs/guide.md)** has every step with a picture, starting with the Mac, using a phone as the speaker, and what to do when there is no sound.
 
@@ -70,6 +70,9 @@ $APP --devices      # the AirPlay devices on the network
 $APP --look         # opens Control Center's pages and says what it finds; presses no device
 $APP --go speaker   # sound on the sound device, picture on the picture device
 $APP --go screen    # both on the picture device
+$APP --go one-app                   # connects the picture device and opens macOS's choice of one app or window for it
+$APP --go sound-only                # sound on the sound device, no picture on the picture device
+$APP --go sound-only "Headphones"   # the same on another output of the Mac, by its name in the menu
 $APP --login on     # open with the Mac; off: don't
 $APP --tv-power     # whether the TV says it is on
 $APP --helper       # whether the admin helper is allowed; on: ask for it, off: remove it
@@ -82,7 +85,7 @@ Started from Terminal, these use Terminal's permission, not SoundSplit's own. Th
 ./test-permission.sh
 ```
 
-Tried with real devices for version 1.0.0: moving the sound both ways, and reconnecting the TV. Not yet tried from start to end: connecting a sound device that is missing from the Mac's list, the messages for a stuck connection, and restarting AirPlay from Settings (the same command from Terminal did help).
+Tried with real devices: moving the sound both ways, reconnecting the TV, and restarting a stuck AirPlay. Tried with [UxPlay](https://github.com/FDH2/UxPlay) as the TV: only sound, and one app. It is a handy stand-in: `uxplay -n TestTV -vs fakesink -as 0` accepts a picture without showing it. Not yet tried: the admin helper, and a dropped picture that comes back by itself.
 
 ## Contribute
 

@@ -6,6 +6,8 @@ public enum Outcome: Equatable {
     case needsPermission
     case notFound(String)     // the device wasn't offered in Control Center
     case notConnected(String) // chosen, but macOS didn't connect it in time
+    case notStopped(String)   // the picture is still there
+    case noContentChoice(String) // macOS's choice of what the screen shows didn't open
     case stuck                // connected by name, but macOS can't start sound on it
     case stillStuck           // the same after AirPlay was restarted
     case lost                 // Control Center doesn't look as expected
@@ -22,7 +24,8 @@ public func resetResult(status: Int32, said: String) -> ResetResult {
 }
 
 public enum Texts {
-    public static let chooseBoth = "Choose your TV and your speaker in Settings"
+    public static let chooseBoth = "Choose your speaker and your TV, or no TV, in Settings"
+    public static let noScreen = "No TV, only sound"
     public static let settings = "Settings…"
     public static let settingsTitle = "SoundSplit Settings"
     public static let speakerLabel = "Sound on"
@@ -41,7 +44,9 @@ public enum Texts {
     public static let keepExplained = "Reconnects a picture that drops, once and only if the TV says it is on, and moves the sound back to your speaker when macOS takes it along to the TV. What you change in Control Center stays as you leave it."
     public static let helperLabel = "Restart AirPlay without a password"
     public static let repair = "Repair", notNow = "Not Now"
-    public static let repairExplained = "SoundSplit can restart the Mac's AirPlay and connect everything again. The picture goes dark for about 20 seconds."
+    public static func repairExplained(hasPicture: Bool) -> String {
+        "SoundSplit can restart the Mac's AirPlay and connect everything again. " + (hasPicture ? "The picture goes dark for about 20 seconds." : "It takes about 20 seconds.")
+    }
     public static func deadSpeaker(_ name: String) -> String { "No sound reaches “\(name)” any more" }
     public static let restartPrompt = "SoundSplit wants to restart the Mac's AirPlay."
     public static let quit = "Quit SoundSplit"
@@ -50,20 +55,26 @@ public enum Texts {
 
     public static func state(_ now: Situation) -> String {
         let sound = now.outputs.first { $0.id == now.currentID }?.name ?? noOutput
-        return "Sound: \(sound)   Picture on \(now.choice.screen): \(now.screen == nil ? "no" : "yes")"
+        return "Sound: \(sound)" + (now.choice.screen.map { "   Picture on \($0): \(now.screen == nil ? "no" : "yes")" } ?? "")
     }
+    public static func oneApp(_ now: Situation) -> String { "Show only one app on \(now.choice.screen ?? noOutput)…" }
+    public static func notByAirPlay(_ name: String) -> String { "\(name) (not by AirPlay)" }
+    /// Above the lines for only sound.
+    public static func soundOnly(_ now: Situation) -> String { "Only sound" + (now.choice.screen.map { ", no picture on \($0)" } ?? "") }
     public static func soundOnSpeaker(_ now: Situation) -> String {
         let blinks = now.screen != nil && steps(to: .soundOnSpeaker, from: now).contains(.chooseSpeaker)
-        return "Sound on \(now.choice.speaker), picture on \(now.choice.screen)" + (blinks ? " (the picture goes dark for a moment)" : "")
+        return "Sound on \(now.choice.speaker), picture on \(now.choice.screen ?? noOutput)" + (blinks ? " (the picture goes dark for a moment)" : "")
     }
-    public static func soundOnScreen(_ now: Situation) -> String { "Sound and picture on \(now.choice.screen)" }
+    public static func soundOnScreen(_ now: Situation) -> String { "Sound and picture on \(now.choice.screen ?? noOutput)" }
     public static func message(_ outcome: Outcome) -> String? {
         switch outcome {
         case .done: return nil
         case .needsPermission: return "SoundSplit needs your permission first: choose Settings, then Allow"
         case .notFound(let name): return "“\(name)” isn't in the Mac's list. Is it on, and on the same network?"
         case .notConnected(let name): return "The Mac couldn't connect to “\(name)”. Try again"
+        case .notStopped(let name): return "The picture on “\(name)” didn't stop. Stop it in Control Center › Screen Mirroring"
         case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
+        case .noContentChoice(let name): return "macOS didn't open its choice. In Control Center › Screen Mirroring, choose what “\(name)” shows"
         case .stuck: return "The Mac's AirPlay is stuck. Choose the line again to restart it"
         case .stillStuck: return "AirPlay is still stuck. Switch the speaker off and on, or restart the Mac"
         }
@@ -94,9 +105,9 @@ extension Texts {
         return "Without it, macOS asks for your password each time AirPlay has to be restarted."
     }
     /// Under the two device choices.
-    public static func advice(speaker: String, screen: String) -> String {
-        if Choice(speaker: Optional(speaker), screen: Optional(screen)) != nil { return "Saved. Click the icon in the menu bar to connect them." }
-        if !speaker.isEmpty, speaker == screen { return "Choose two different devices." }
+    public static func advice(speaker: String?, screen: String?) -> String {
+        if Choice(chosenSpeaker: speaker, chosenScreen: screen) != nil { return "Saved. Click the icon in the menu bar to connect." }
+        if let speaker, !speaker.isEmpty, speaker == screen { return "Choose two different devices." }
         return "Any AirPlay TV and AirPlay speaker on your network. Not in the list? Check that it is on, and that SoundSplit is allowed under System Settings › Privacy & Security › Local Network."
     }
     public static func note(_ result: ResetResult) -> String {
@@ -123,7 +134,7 @@ public enum AirPlayService: String, CaseIterable {
 /// The devices to offer: those on the network now and the one already chosen, by name, without this Mac itself.
 public func offered(nearby: Set<String>, chosen: String?, thisMac: String?) -> [String] {
     var names = nearby
-    if let chosen, !chosen.isEmpty { names.insert(chosen) }
+    if let chosen, !chosen.isEmpty, chosen != Choice.noScreen { names.insert(chosen) }
     if let thisMac { names.remove(thisMac) }
     return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
 }

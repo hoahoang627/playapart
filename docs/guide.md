@@ -1,12 +1,14 @@
 # SoundSplit user guide
 
-SoundSplit keeps your Mac's picture on an AirPlay TV and plays its sound on another AirPlay device.
+SoundSplit keeps your Mac's picture on an AirPlay TV and plays its sound on another AirPlay device. It can also send only the sound, without a TV.
 
 - [What you need](#what-you-need)
 - [Install](#install)
 - [Set it up, once](#set-it-up-once)
 - [Allow it to connect devices, once](#allow-it-to-connect-devices-once)
 - [Every day](#every-day)
+- [One app on the TV](#one-app-on-the-tv)
+- [Only sound, without a TV](#only-sound-without-a-tv)
 - [It keeps them connected](#it-keeps-them-connected)
 - [Start with the Mac](#start-with-the-mac)
 - [A phone or tablet as the speaker](#a-phone-or-tablet-as-the-speaker)
@@ -17,7 +19,7 @@ SoundSplit keeps your Mac's picture on an AirPlay TV and plays its sound on anot
 ## What you need
 
 - A Mac with macOS 14 or later. SoundSplit was made and tried on macOS 27.3 only.
-- **For the picture:** a TV that supports AirPlay, or an AirPlay box such as an Apple TV.
+- **For the picture:** a TV that supports AirPlay, or an AirPlay box such as an Apple TV. Not needed for [only sound](#only-sound-without-a-tv).
 - **For the sound:** another AirPlay device: a speaker, a hi-fi receiver, a second TV, or a phone, tablet or computer with an AirPlay receiver app.
 - All of them on the same network.
 
@@ -37,7 +39,7 @@ The first time, the Settings window opens by itself. Later: click the icon, then
 
 1. If macOS asks to let SoundSplit find devices on your network, choose **Allow**.
 2. **Sound on:** choose your speaker.
-3. **Picture on:** choose your TV.
+3. **Picture on:** choose your TV, or **No TV, only sound** if you never use one.
 
 Your choice is saved at once. You can change it at any time.
 
@@ -69,12 +71,42 @@ Click the icon and choose:
 |---|---|
 | **Sound on** *speaker*, **picture on** *TV* | The picture stays on the TV and the sound moves to the speaker. Devices that aren't connected yet are connected. |
 | **Sound and picture on** *TV* | The sound goes back to the TV. |
+| **Show only one app on** *TV***…** | The TV shows one app or window that you pick, [not your whole screen](#one-app-on-the-tv). |
+| **Only sound, no picture on** *TV*: your speaker, or one of the Mac's other sound outputs | Only the sound, on the device you choose. If the Mac's picture is on the TV, it stops there. |
+
+A tick shows what is connected now.
 
 The icon shows where the sound is: a filled speaker for your speaker, a TV for the TV, an empty speaker for anything else, and an hourglass while it connects.
 
 **The picture goes dark for a moment when the speaker has to be connected first**, for example after the Mac restarted. The menu says so before you choose it. If SoundSplit isn't allowed to connect devices yet, its Settings window opens with the steps [above](#allow-it-to-connect-devices-once).
 
 **Use SoundSplit to move the sound, not Control Center.** Choosing another AirPlay device for sound in Control Center can disconnect the TV.
+
+## One app on the TV
+
+Normally the TV shows everything on your Mac's screen. To show only a film's window, for example:
+
+1. Click the icon and choose **Show only one app on** *TV***…**. SoundSplit connects the TV if it isn't connected yet.
+2. macOS asks what to show. Move the pointer over a window and click **Mirror Window** or **Mirror Application**.
+
+The sound stays on your speaker if it was there. To pick another app, choose the line again.
+
+**While the TV connects, it shows your whole screen for a few seconds,** until you have picked something: macOS starts that way. If you cancel, the whole screen stays on the TV. Choose a device under **Only sound** to stop it.
+
+If the picture drops, SoundSplit doesn't bring it back by itself, because it would come back as the whole screen.
+
+This needs the [permission](#allow-it-to-connect-devices-once) to connect devices, and a macOS that offers it; it was tried on macOS 27.3.1. SoundSplit opens macOS's own window for it; what the TV shows is always your choice there.
+
+## Only sound, without a TV
+
+For music, or when somebody else wants the TV: click the icon and choose a device under **Only sound**.
+
+- **Your speaker** comes first. SoundSplit connects it if it isn't connected yet.
+- **The Mac's other outputs** follow: its own speakers, and headphones or other speakers that are connected now. For another AirPlay speaker, choose it under **Sound on** in Settings.
+
+The TV leaves AirPlay and stays that way until you choose a line with the TV again. Stopping the picture needs the same [permission](#allow-it-to-connect-devices-once) as connecting it.
+
+You have no AirPlay TV at all? Choose **No TV, only sound** under **Picture on** in Settings. The menu then shows only the sound devices.
 
 ## It keeps them connected
 
@@ -120,6 +152,7 @@ Don't change the receiver app's settings while it is playing: that can leave the
 | The right name, but no sound | Check the volume on the speaker and on the Mac. Then choose your menu line again: SoundSplit restarts AirPlay if the connection is dead. |
 | "The Mac's AirPlay is stuck" | Choose the line again and let SoundSplit restart AirPlay: the picture stops for about 20 seconds. If that doesn't help, restart the Mac. |
 | The picture comes back although I stopped it | Stop it in Control Center, or stop it once more: SoundSplit doesn't bring it back a second time within 2 minutes. Or switch off **Keep them connected**. |
+| The picture on the TV didn't stop | Stop it in Control Center › Screen Mirroring. |
 | The TV went dark and stays dark | Choose **Sound and picture on** *TV*, or choose the TV in Control Center › Screen Mirroring. |
 | I choose a menu line and only the Settings window opens | SoundSplit isn't allowed to connect devices yet: [allow it](#allow-it-to-connect-devices-once), then choose the line again. |
 | It can't connect the speaker | Connect both once by hand in Control Center: first the speaker under Sound, then the TV under Screen Mirroring. From then on SoundSplit can move the sound. |

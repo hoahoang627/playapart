@@ -5,8 +5,8 @@ import SwiftUI
 import SystemConfiguration
 
 final class SettingsModel: ObservableObject {
-    @Published private(set) var speaker = Settings.speaker ?? ""
-    @Published private(set) var screen = Settings.screen ?? ""
+    @Published private(set) var speaker = Settings.speaker
+    @Published private(set) var screen = Settings.screen
     @Published private(set) var opensAtLogin = LoginItem.isOn
     @Published private(set) var permitted = Permission.isGiven
     @Published private(set) var permissionProgress = PermissionProgress()
@@ -42,9 +42,9 @@ final class SettingsModel: ObservableObject {
     func askPermission(pressed: Bool) { permissionProgress.next(route: Permission.route, pressed: pressed).forEach(Permission.perform) }
     func keepConnected(_ on: Bool) { keepsConnected = on; Settings.keepsConnected = on; changed() }
     func askHelper() { helperAsked = true; AdminHelper.ask(); helperAllowed = AdminHelper.isAllowed }
-    func names(with chosen: String) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
-    func choose(speaker name: String) { speaker = name; Settings.speaker = name; changed() }
-    func choose(screen name: String) { screen = name; Settings.screen = name; changed() }
+    func names(with chosen: String?) -> [String] { offered(nearby: nearby, chosen: chosen, thisMac: thisMac) }
+    func choose(speaker name: String?) { speaker = name; Settings.speaker = name; changed() }
+    func choose(screen name: String?) { screen = name; Settings.screen = name; changed() }
     func openAtLogin(_ on: Bool) { opensAtLogin = LoginItem.set(on); loginRefused = on && !opensAtLogin }
     func restartAirPlay() {
         restarting = true; restartNote = nil
@@ -60,7 +60,7 @@ struct SettingsView: View {
         Form {
             Section {
                 devicePicker(Texts.speakerLabel, model.speaker, model.choose(speaker:))
-                devicePicker(Texts.screenLabel, model.screen, model.choose(screen:))
+                devicePicker(Texts.screenLabel, model.screen, none: Texts.noScreen, model.choose(screen:))
             } footer: {
                 explanation(Texts.advice(speaker: model.speaker, screen: model.screen))
             }
@@ -103,10 +103,12 @@ struct SettingsView: View {
     private func explanation(_ text: String) -> some View {
         Text(text).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func devicePicker(_ label: String, _ chosen: String, _ choose: @escaping (String) -> Void) -> some View {
+    /// "none": the words for choosing no device, where that is possible.
+    private func devicePicker(_ label: String, _ chosen: String?, none: String? = nil, _ choose: @escaping (String?) -> Void) -> some View {
         Picker(label, selection: Binding(get: { chosen }, set: choose)) {
-            if chosen.isEmpty { Text(Texts.chooseDevice).tag("") }
-            ForEach(model.names(with: chosen), id: \.self) { Text($0).tag($0) }
+            if chosen == nil { Text(Texts.chooseDevice).tag(String?.none) }
+            if let none { Text(none).tag(String?.some(Choice.noScreen)) }
+            ForEach(model.names(with: chosen), id: \.self) { Text($0).tag(String?.some($0)) }
         }
     }
 }

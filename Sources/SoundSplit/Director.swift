@@ -1,20 +1,36 @@
 // Carries out the steps, one after the other, off the main thread.
 import Foundation
 import SoundSplitCore
+import os
+
+/// The output that a screen left in the list when SoundSplit stopped its picture.
+private let emptyScreen = OSAllocatedUnfairLock<UInt32?>(initialState: nil)
 
 struct Director {
     let choice: Choice
     private static let connectSeconds = 30.0      // a TV took up to 12 s to come back (measured 2026-12-27)
     private static let dropSeconds = 5.0          // macOS drops the screen within 1 s of choosing another device
+    private static let leaveSeconds = 4.0         // a stopped screen's output is gone within 1 s, or stays (measured 2026-12-30)
     private static let followSeconds = 5.0        // macOS moves the sound to a screen just after it connects
     private static let settleSeconds = 1.0        // after that move, before the sound is moved again
     private static let pollSeconds = 0.3
     private static let restartSeconds = 8.0       // after AirPlay restarted, until its devices are offered again (8 s was enough, 2026-12-28)
 
-    var now: Situation { Situation(outputs: AudioOutputs.all(), currentID: AudioOutputs.currentID(), choice: choice) }
+    var now: Situation {
+        let outputs = AudioOutputs.all()
+        let empty = emptyScreen.withLock { id in if !outputs.contains(where: { $0.id == id }) { id = nil }; return id }
+        return Situation(outputs: outputs, currentID: AudioOutputs.currentID(), choice: choice, emptyScreen: empty)
+    }
 
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
-    func runRepairing(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
+    /// "showsOneApp": the screen shows one app; connected anew it shows everything, so the person chooses again.
+    func runRepairing(_ goal: Goal, showsOneApp: Bool = false, log: (String) -> Void = { _ in }) -> Outcome {
+        let old = now.screen?.id, outcome = repairing(goal, log: log)
+        guard showsOneApp, goal != .oneApp, let new = now.screen?.id, new != old else { return outcome }
+        let choice = run(.oneApp, log: log)
+        return outcome == .done ? choice : outcome
+    }
+    private func repairing(_ goal: Goal, log: (String) -> Void) -> Outcome {
         let first = run(goal, log: log)
         guard first == .stuck else { return first }
         log("restarting AirPlay")
@@ -27,21 +43,23 @@ struct Director {
         let before = now, plan = steps(to: goal, from: before)
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
         if usesControlCenter, !Permission.isGiven { return .needsPermission }
-        defer { if usesControlCenter { ControlCenter.close(); AirPlayMessages.close(about: choice) } }
+        var personPicks = false   // macOS's picker is open; it looks like an open Control Center
+        defer { if usesControlCenter { if !personPicks { ControlCenter.close() }; AirPlayMessages.close(about: choice) } }
         for step in plan {
             log("\(step)")
             let outcome = perform(step)
             guard outcome == .done else {
-                for repair in recovery(from: step, now: now, screenWasOn: before.screen != nil) { log("putting back: \(repair)"); _ = perform(repair) }
+                for repair in recovery(from: step, to: goal, now: now, before: before) { log("putting back: \(repair)"); _ = perform(repair) }
                 return outcome
             }
+            if step == .chooseContent { personPicks = true }
         }
         return .done
     }
     /// Opens both pages and says what is offered; presses no device.
     func look(log: (String) -> Void) {
         guard Permission.isGiven else { log("no accessibility permission"); return }
-        for page in [Page.sound(device: choice.speaker), .screenMirroring(device: choice.screen)] {
+        for page in [Page.sound(device: choice.speaker)] + (choice.screen.map { [.screenMirroring(device: $0)] } ?? []) {
             log("\(page): " + describe(ControlCenter.find(on: page)))
         }
         ControlCenter.close()
@@ -62,12 +80,36 @@ struct Director {
             if outcome == .done { _ = wait(Self.dropSeconds) { now.screen == nil } }
             return outcome
         case .connectScreen:
-            let outcome = connect(.screenMirroring(device: choice.screen), choice.screen) { now.screen != nil }
+            guard let screen = choice.screen else { return .notFound(Texts.noScreen) }
+            let outcome = connect(.screenMirroring(device: screen), screen) { now.screen != nil }
             if outcome == .done { _ = wait(Self.followSeconds) { now.place == .screen }; Thread.sleep(forTimeInterval: Self.settleSeconds) }
             return outcome
         case .moveSoundToSpeaker: return move(to: { now.speaker }, choice.speaker)
-        case .moveSoundToScreen: return move(to: { now.screen }, choice.screen)
+        case .moveSoundToScreen: return move(to: { now.screen }, choice.screen ?? Texts.noScreen)
+        case .moveSoundTo(let uid, let name):
+            // Nothing to start here: a refusal would not be AirPlay's, and restarting AirPlay no help.
+            guard let target = AudioOutputs.all().first(where: { $0.uid == uid }), AudioOutputs.choose(target),
+                  wait(Self.connectSeconds, for: { AudioOutputs.currentID() == target.id }) else { return .notConnected(name) }
+            return .done
+        case .disconnectScreen: return disconnectScreen()
+        case .chooseContent:
+            guard let screen = choice.screen else { return .notFound(Texts.noScreen) }
+            return ControlCenter.chooseOneApp(on: screen) ? .done : .noContentChoice(screen)
         }
+    }
+    private func disconnectScreen() -> Outcome {
+        guard let screen = choice.screen else { return .done }
+        let page = Page.screenMirroring(device: screen), left = AudioOutputs.all().first { $0.name == screen && $0.uid.hasSuffix(UIDEnding.screen) }
+        guard let left else { return .done }
+        guard case .found(let control, let element) = ControlCenter.find(on: page) else { return .notStopped(screen) }
+        if control.isOn { ControlCenter.press(element) }
+        if wait(Self.leaveSeconds, for: { !AudioOutputs.all().contains { $0.id == left.id } }) {
+            Thread.sleep(forTimeInterval: Self.settleSeconds)   // macOS may move the sound now
+            return .done
+        }
+        guard ControlCenter.isOff(page) else { return .notStopped(screen) }
+        emptyScreen.withLock { $0 = left.id }
+        return .done
     }
     private func connect(_ page: Page, _ name: String, _ isConnected: () -> Bool) -> Outcome {
         if isConnected() { return .done }
@@ -77,6 +119,10 @@ struct Director {
         case .found(let control, let element):
             let way = approach(isConnected: isConnected(), switchIsOn: control.isOn)
             if way == .press { ControlCenter.press(element) }
+            if now.hasEmptyScreen, case .screenMirroring = page {   // the old output says nothing about the new picture: the switch does
+                guard wait(Self.connectSeconds, for: { ControlCenter.isOn(page) }) else { return failure(after: way, device: name) }
+                emptyScreen.withLock { $0 = nil }
+            }
             return wait(Self.connectSeconds, for: isConnected) ? .done : failure(after: way, device: name)
         }
     }

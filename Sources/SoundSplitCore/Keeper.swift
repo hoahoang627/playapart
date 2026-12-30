@@ -18,22 +18,39 @@ public struct Keeper {
     private var hadScreen = false
     private var screenCame: Date?
     private var repaired: Date?
+    private var choice: Choice?       // the devices this is about
+    /// The screen shows one app: never brought back by itself, because it would come back as the whole screen.
+    public private(set) var showsOneApp = false
 
     public init() {}
+    /// The person has just asked for this. Without a picture, the one there now is not wanted back, also when a step fails.
+    public mutating func starting(_ goal: Goal) {
+        if goal == .oneApp { showsOneApp = true }
+        if !goal.needsScreen || goal == .oneApp { forget() }
+    }
     /// The Mac goes to sleep, or the person switched this off: what drops from here on is no accident.
     public mutating func forget() { wanted = nil; isOurs = false; hadScreen = false; screenCame = nil }
 
     /// SoundSplit's own steps have just reached this, for the person or for a repair.
-    public mutating func reached(_ goal: Goal) { wanted = goal; isOurs = true; declined = nil; hadScreen = true; screenCame = nil }
+    public mutating func reached(_ goal: Goal) {
+        if goal == .oneApp { showsOneApp = true; return forget() }
+        wanted = goal; isOurs = goal.needsScreen && !showsOneApp; declined = nil; hadScreen = goal.needsScreen; screenCame = nil
+    }
     /// "Not Now": no second question about this connection.
     public mutating func decline(_ now: Situation) { declined = now.speaker?.id }
 
     /// "personAtControls": Control Center is open, so the change was somebody's click.
     public mutating func see(_ now: Situation, personAtControls: Bool, at time: Date) -> Care {
+        if let choice, choice != now.choice { forget() }
+        choice = now.choice
         let hasScreen = now.screen != nil
         defer { hadScreen = hasScreen }
         guard hasScreen else {
-            guard hadScreen, let goal = wanted else { return .nothing }
+            defer { showsOneApp = false }
+            guard hadScreen, let goal = wanted, goal.needsScreen else {
+                if wanted?.needsScreen != true { wanted = now.place == .speaker ? .soundOnly : nil }
+                return .nothing
+            }
             let wasOurs = isOurs
             isOurs = false   // until the repair has reached it again
             if !wasOurs || personAtControls || isWithin(Self.againSeconds, of: repaired, time) { wanted = nil; return .nothing }
@@ -55,7 +72,8 @@ public struct Keeper {
     }
     /// Whether to look if the speaker still takes sound: a dead connection keeps its name in the list (found 2026-12-28).
     public func shouldCheckSpeaker(_ now: Situation, isPlaying: Bool) -> Bool {
-        wanted == .soundOnSpeaker && now.place == .speaker && now.screen != nil && !isPlaying && now.speaker?.id != declined
+        let isKept = now.screen != nil ? wanted == .soundOnSpeaker : wanted == .soundOnly
+        return isKept && now.place == .speaker && !isPlaying && now.speaker?.id != declined
     }
     private func isWithin(_ seconds: Double, of start: Date?, _ time: Date) -> Bool { start.map { time.timeIntervalSince($0) <= seconds } ?? false }
 }

@@ -1,8 +1,8 @@
 import XCTest
 @testable import SoundSplitCore
 
-private let choice = Choice(speaker: "Kitchen", screen: "Living Room TV")
-private let speaker = Output(id: 1, name: choice.speaker, uid: "a" + UIDEnding.speaker), screen = Output(id: 2, name: choice.screen, uid: "b" + UIDEnding.screen)
+private let screenName = "Living Room TV", choice = Choice(speaker: "Kitchen", screen: screenName)
+private let speaker = Output(id: 1, name: choice.speaker, uid: "a" + UIDEnding.speaker), screen = Output(id: 2, name: screenName, uid: "b" + UIDEnding.screen)
 private let mac = Output(id: 3, name: "Mac", uid: "built-in")
 private let start = Date(timeIntervalSince1970: 0)
 
@@ -78,6 +78,56 @@ final class KeeperTests: XCTestCase {
         XCTAssertNil(keeper.wanted)
         XCTAssertEqual(see(noScreen, after: 90), .nothing)
     }
+    func testAfterOnlySoundTheTVStaysOff() {   // SoundSplit has just stopped it itself
+        keeper.reached(.soundOnly)
+        for seconds in [60.0, 61, 1000] { XCTAssertEqual(see(noScreen, after: seconds), .nothing) }
+        keeper = Keeper(); keeper.reached(.soundOnSpeaker); _ = see(split, after: 0)
+        keeper.reached(.soundOnlyOn(uid: mac.uid, name: mac.name))
+        XCTAssertEqual(see(Situation(outputs: [mac], currentID: mac.id, choice: choice), after: 60), .nothing)
+    }
+    func testAlsoWhenOnlySoundFailedHalfWay() {   // the picture is stopped, the last step went wrong
+        keeper.starting(.soundOnly)
+        XCTAssertEqual(see(noScreen, after: 60), .nothing)
+        keeper = Keeper(); keeper.reached(.soundOnSpeaker); _ = see(split, after: 0); keeper.starting(.soundOnScreen)
+        XCTAssertEqual(see(noScreen, after: 60), .reconnectScreen(.soundOnSpeaker), "with a picture asked for, a drop is a drop")
+    }
+    func testAPictureConnectedByHandAfterOnlySoundIsNotBroughtBack() {
+        keeper.reached(.soundOnly); _ = see(noScreen, after: 60); _ = see(onScreen, after: 70)
+        XCTAssertEqual(see(noScreen, after: 200), .nothing)
+    }
+    func testOneAppNeverComesBackAsTheWholeScreen() {   // what the person meant to keep to themselves
+        keeper.starting(.oneApp); keeper.reached(.oneApp); _ = see(split, after: 60)
+        XCTAssertEqual(see(noScreen, after: 200), .nothing)
+        for goal in [Goal.soundOnSpeaker, .soundOnScreen] {   // also after another line, which only moved the sound
+            keeper.starting(.oneApp); keeper.reached(.oneApp); _ = see(split, after: 300)
+            keeper.starting(goal); keeper.reached(goal); _ = see(goal == .soundOnSpeaker ? split : onScreen, after: 310)
+            XCTAssertTrue(keeper.showsOneApp)
+            XCTAssertEqual(see(noScreen, after: 900), .nothing)
+        }
+    }
+    func testTheWholeScreenCountsAgainOnceOneAppIsGone() {
+        keeper.starting(.oneApp); keeper.reached(.oneApp); _ = see(split, after: 60); _ = see(noScreen, after: 200)
+        XCTAssertFalse(keeper.showsOneApp)
+        keeper.starting(.soundOnSpeaker); keeper.reached(.soundOnSpeaker); _ = see(split, after: 210)
+        XCTAssertEqual(see(noScreen, after: 900), .reconnectScreen(.soundOnSpeaker))
+    }
+    func testOtherDevicesAreANewStart() {   // chosen in Settings while a picture was connected
+        let speakerOnly = Choice(speaker: choice.speaker, screen: nil)
+        XCTAssertEqual(see(Situation(outputs: [speaker, mac], currentID: speaker.id, choice: speakerOnly), after: 60), .nothing)
+        XCTAssertNotEqual(keeper.wanted, .soundOnSpeaker)
+    }
+    func testASpeakerInUseIsLearnedAgainAfterSleep() {
+        keeper.reached(.soundOnly); keeper.forget(); _ = see(noScreen, after: 60)
+        XCTAssertEqual(keeper.wanted, .soundOnly)
+        XCTAssertTrue(keeper.shouldCheckSpeaker(noScreen, isPlaying: false))
+    }
+    func testASpeakerInUseWithoutATVIsCheckedToo() {
+        keeper.reached(.soundOnly); _ = see(noScreen, after: 60)
+        XCTAssertTrue(keeper.shouldCheckSpeaker(noScreen, isPlaying: false))
+        XCTAssertFalse(keeper.shouldCheckSpeaker(noScreen, isPlaying: true))
+        _ = see(Situation(outputs: [speaker, mac], currentID: mac.id, choice: choice), after: 90)   // the person moved the sound
+        XCTAssertFalse(keeper.shouldCheckSpeaker(noScreen, isPlaying: false))
+    }
     func testADropDuringSleepIsNoAccident() {
         keeper.forget()
         XCTAssertEqual(see(noScreen, after: 60), .nothing)
@@ -91,7 +141,7 @@ final class KeeperTests: XCTestCase {
 }
 
 final class ScreenAndNoticeTests: XCTestCase {
-    private let notice = "Could not connect to “Kitchen”", names = [choice.speaker, choice.screen]
+    private let notice = "Could not connect to “Kitchen”", names = [choice.speaker, screenName]
     func testATVThatDoesNotSayIsUnknown() {
         XCTAssertEqual(screenIsOn(answer: #"{"device":{"PowerState":"on","name":"TV"}}"#), true)
         XCTAssertEqual(screenIsOn(answer: #"{"device":{"PowerState" : "standby"}}"#), false)
