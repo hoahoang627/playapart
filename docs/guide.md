@@ -7,6 +7,7 @@ SoundSplit keeps your Mac's picture on an AirPlay TV and plays its sound on anot
 - [Set it up, once](#set-it-up-once)
 - [Allow it to connect devices, once](#allow-it-to-connect-devices-once)
 - [Every day](#every-day)
+- [The TV as a second screen](#the-tv-as-a-second-screen)
 - [One app on the TV](#one-app-on-the-tv)
 - [Only sound, without a TV](#only-sound-without-a-tv)
 - [It keeps them connected](#it-keeps-them-connected)
@@ -55,7 +56,7 @@ In Settings, next to **Connect AirPlay devices**, click **Allow…**. What comes
 2. macOS asks how much SoundSplit may control. Choose **Override System Protections**.
 3. macOS shows a list of warnings. Confirm each one, then click **Allow System & App Protection Override**. macOS may ask for your password or fingerprint.
 
-The warnings are serious, and they are true for any app you add here: it could control your whole Mac and read what you type. SoundSplit uses it only to press the AirPlay buttons in Control Center, and OK on macOS's "Could not connect" messages about your two devices. Its [source code](../Sources/SoundSplit) is open for you to check. If you don't want to allow this, connect the devices by hand in Control Center; SoundSplit can still move the sound between them.
+The warnings are serious, and they are true for any app you add here: it could control your whole Mac and read what you type. SoundSplit uses it only to press the AirPlay buttons in Control Center, OK on macOS's "Could not connect" messages about your two devices, and to move a window to the TV when you choose that. Its [source code](../Sources/SoundSplit) is open for you to check. If you don't want to allow this, connect the devices by hand in Control Center; SoundSplit can still move the sound between them.
 
 macOS also offers **Choose Apps**, for single apps only. That would be enough for SoundSplit, but we haven't managed to add Control Center there yet.
 
@@ -71,6 +72,7 @@ Click the icon and choose:
 |---|---|
 | **Sound on** *speaker*, **picture on** *TV* | The picture stays on the TV and the sound moves to the speaker. Devices that aren't connected yet are connected. |
 | **Sound and picture on** *TV* | The sound goes back to the TV. |
+| **Move** *app* **to** *TV***, as a second screen** | The app you are using goes to the TV in full screen, and [the Mac stays free](#the-tv-as-a-second-screen) for other things. |
 | **Show only one app on** *TV***…** | The TV shows one app or window that you pick, [not your whole screen](#one-app-on-the-tv). |
 | **Only sound, no picture on** *TV*: your speaker, or one of the Mac's other sound outputs | Only the sound, on the device you choose. If the Mac's picture is on the TV, it stops there. |
 
@@ -81,6 +83,22 @@ The icon shows where the sound is: a filled speaker for your speaker, a TV for t
 **The picture goes dark for a moment when the speaker has to be connected first**, for example after the Mac restarted. The menu says so before you choose it. If SoundSplit isn't allowed to connect devices yet, its Settings window opens with the steps [above](#allow-it-to-connect-devices-once).
 
 **Use SoundSplit to move the sound, not Control Center.** Choosing another AirPlay device for sound in Control Center can disconnect the TV.
+
+## The TV as a second screen
+
+For a film on the TV while you do something else on the Mac:
+
+1. Go to the film's window, so that it is in front.
+2. Click the icon and choose **Move** *app* **to** *TV***, as a second screen**.
+
+SoundSplit connects the TV if it isn't connected yet, makes it a second screen and moves the window there, in full screen. It takes about 10 seconds. The Mac's own screen is free then, and the sound stays where it is.
+
+- **The pointer** gets to the TV over the edge of the Mac's screen. macOS decides which edge: System Settings › Displays › **Arrange**.
+- **Another app:** go to its window and choose the line again.
+- **To end it,** choose a device under **Only sound**. macOS brings the windows back to the Mac.
+- While the TV connects, it shows your whole screen for a few seconds.
+
+If the picture drops, SoundSplit doesn't bring it back by itself, because it would come back as a copy of your whole screen.
 
 ## One app on the TV
 
@@ -95,7 +113,7 @@ The sound stays where it is. To pick another app, choose the line again.
 
 If the picture drops, SoundSplit doesn't bring it back by itself, because it would come back as the whole screen. When another menu line has to connect the TV anew, macOS asks you again what to show.
 
-**The window has to stay visible on the Mac.** A window in full screen is on a desktop of its own: when you go to another one, the TV may show nothing. Leave full screen, and don't cover the window completely. To watch something in full screen on the TV and use the Mac for other things, make the TV a second screen instead: Control Center › Screen Mirroring › **Choose Content** › **Extended Display**.
+**The window has to stay visible on the Mac.** A window in full screen is on a desktop of its own: when you go to another one, the TV may show nothing. Leave full screen, and don't cover the window completely. To use the Mac for other things meanwhile, make the TV [a second screen](#the-tv-as-a-second-screen) instead.
 
 This needs the [permission](#allow-it-to-connect-devices-once) to connect devices, and a macOS that offers it; it was tried on macOS 27.3.1. SoundSplit opens macOS's own window for it; what the TV shows is always your choice there.
 
@@ -168,7 +186,7 @@ Still wrong? [Open an issue](https://github.com/hoahoang627/soundsplit/issues) a
 | macOS asks for | Why |
 |---|---|
 | Local Network | To list the AirPlay devices you can choose from. |
-| Control of Control Center | To press its AirPlay buttons: macOS has no other way for an app to connect an AirPlay device. macOS gives this for all apps at once; SoundSplit uses only Control Center and macOS's AirPlay messages. Moving the sound between connected devices doesn't need it. |
+| Control of Control Center | To press its AirPlay buttons: macOS has no other way for an app to connect an AirPlay device. macOS gives this for all apps at once; SoundSplit uses only Control Center, macOS's AirPlay windows, and the one window you move to a second screen. Moving the sound between connected devices doesn't need it. |
 | An administrator's password | Only to restart AirPlay, or once to allow the helper that does it. macOS asks for it itself; SoundSplit never sees it. |
 | Working in the background | Only for that helper, and only if you allow it. |
 

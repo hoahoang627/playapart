@@ -58,13 +58,20 @@ public struct Situation: Equatable {
     }
 }
 
+/// What a screen shows instead of everything on the Mac's screen.
+public enum Content: Equatable {
+    case oneApp         // the window or app that the person picks
+    case secondScreen   // a desktop of its own, beside the Mac's
+}
+
 public enum Goal: Equatable {
     case soundOnSpeaker    // the picture stays on, or goes to, the screen
     case soundOnScreen
-    case oneApp            // the screen shows one app or window that the person picks; the sound stays where it is
+    case show(Content)     // on the screen; the sound stays where it is
     case soundOnly         // on the speaker, with no picture on the screen
     case soundOnlyOn(uid: String, name: String)   // the same on one of the Mac's other outputs
-    public var needsScreen: Bool { [.soundOnSpeaker, .soundOnScreen, .oneApp].contains(self) }
+    public var needsScreen: Bool { [.soundOnSpeaker, .soundOnScreen].contains(self) || content != nil }
+    public var content: Content? { if case .show(let content) = self { return content }; return nil }
 }
 
 public enum Step: Equatable {
@@ -74,14 +81,16 @@ public enum Step: Equatable {
     case moveSoundToScreen
     case moveSoundTo(uid: String, name: String)
     case disconnectScreen  // in Control Center's Screen Mirroring
-    case chooseContent     // there too: opens macOS's own choice of what the screen shows
-    public var needsControlCenter: Bool { [.chooseSpeaker, .connectScreen, .disconnectScreen, .chooseContent].contains(self) }
+    case chooseContent(Content)   // there too, in macOS's own window for what the screen shows
+    case moveWindow        // the front app's window goes to the second screen
+    public var needsControlCenter: Bool { [.chooseSpeaker, .connectScreen, .disconnectScreen, .chooseContent(.oneApp), .chooseContent(.secondScreen)].contains(self) }
 }
 
-/// "showsOneApp": the screen shows one app now. Connected anew it shows everything, so the person picks again at once.
-public func steps(to goal: Goal, from now: Situation, showsOneApp: Bool) -> [Step] {
+/// "content": what the screen shows now. Connected anew it shows everything, so that is chosen again at once.
+public func steps(to goal: Goal, from now: Situation, content: Content?) -> [Step] {
     let plan = steps(to: goal, from: now)
-    return showsOneApp && goal != .oneApp ? plan.flatMap { $0 == .connectScreen ? [$0, .chooseContent] : [$0] } : plan
+    guard let content, goal.content == nil else { return plan }
+    return plan.flatMap { $0 == .connectScreen ? [$0, .chooseContent(content)] : [$0] }
 }
 /// The steps in the order that works: the speaker before the screen (choosing it drops the screen), the sound last (it follows the screen).
 public func steps(to goal: Goal, from now: Situation) -> [Step] {
@@ -91,11 +100,12 @@ public func steps(to goal: Goal, from now: Situation) -> [Step] {
         return now.screen == nil ? [.connectScreen, .moveSoundToSpeaker] : [.moveSoundToSpeaker]
     case .soundOnScreen:
         return now.screen == nil ? [.connectScreen, .moveSoundToScreen] : [.moveSoundToScreen]
-    case .oneApp:
-        guard now.screen == nil else { return [.chooseContent] }
+    case .show(let content):
+        let show = [Step.chooseContent(content)], window: [Step] = content == .secondScreen ? [.moveWindow] : []
+        guard now.screen == nil else { return show + window }
         // The choice at once: until then the screen shows everything. The sound follows the screen: back where it was.
         let back = now.place == .speaker ? .moveSoundToSpeaker : now.current.map { Step.moveSoundTo(uid: $0.uid, name: $0.name) } ?? .moveSoundToScreen
-        return [.connectScreen, .chooseContent, back]
+        return [.connectScreen] + show + [back] + window
     case .soundOnly:
         let connect: [Step] = now.speaker == nil ? [.chooseSpeaker] : []
         // Once more at the end, in case macOS moves the sound when the screen goes.
@@ -127,7 +137,7 @@ public func failure(after approach: Approach, device: String) -> Outcome { appro
 public func recovery(from failed: Step, to goal: Goal, now: Situation, before: Situation) -> [Step] {
     func toScreen() -> [Step] { now.screen != nil ? [.moveSoundToScreen] : [] }
     // Nobody picked an app, and the screen was connected just now: it shows everything.
-    if failed == .chooseContent { return now.screen != nil && now.screen?.id != before.screen?.id ? [.disconnectScreen] : [] }
+    if case .chooseContent = failed { return now.screen != nil && now.screen?.id != before.screen?.id ? [.disconnectScreen] : [] }
     switch goal {
     case .soundOnlyOn(let uid, let name):   // the picture can't be stopped, but the sound can go where it is wanted
         let move = Step.moveSoundTo(uid: uid, name: name)
@@ -136,14 +146,14 @@ public func recovery(from failed: Step, to goal: Goal, now: Situation, before: S
         guard failed == .moveSoundToSpeaker else { return [] }   // the person wants no picture there
         if before.place == .elsewhere, let old = before.current { return [.moveSoundTo(uid: old.uid, name: old.name)] }
         return toScreen()
-    case .oneApp:
+    case .show:
         if failed == .connectScreen { return before.screen == nil && now.screen != nil ? [.disconnectScreen] : [] }
         return failed == .moveSoundToSpeaker ? toScreen() : []
     case .soundOnSpeaker, .soundOnScreen:
         switch failed {
         case .chooseSpeaker: return before.screen != nil && now.screen == nil ? [.connectScreen] : []
         case .moveSoundToSpeaker: return toScreen()
-        case .connectScreen, .moveSoundToScreen, .moveSoundTo, .disconnectScreen, .chooseContent: return []
+        case .connectScreen, .moveSoundToScreen, .moveSoundTo, .disconnectScreen, .chooseContent, .moveWindow: return []
         }
     }
 }
@@ -155,11 +165,13 @@ public struct Line: Equatable {
     public let isOn: Bool   // this is how it is now
 }
 /// Sound and picture; none without a TV.
-public func lines(_ now: Situation, showsOneApp: Bool = false) -> [Line] {
+/// "content": what the screen shows; "front": the app whose window would go to a second screen.
+public func lines(_ now: Situation, content: Content? = nil, front: String? = nil) -> [Line] {
     guard now.choice.screen != nil else { return [] }
-    return [Line(title: Texts.soundOnSpeaker(now, showsOneApp: showsOneApp), goal: .soundOnSpeaker, isOn: now.place == .speaker && now.screen != nil),
+    return [Line(title: Texts.soundOnSpeaker(now, content: content), goal: .soundOnSpeaker, isOn: now.place == .speaker && now.screen != nil),
             Line(title: Texts.soundOnScreen(now), goal: .soundOnScreen, isOn: now.place == .screen),
-            Line(title: Texts.oneApp(now), goal: .oneApp, isOn: false)]   // macOS doesn't say what is shown
+            Line(title: Texts.secondScreen(now, front: front), goal: .show(.secondScreen), isOn: false),
+            Line(title: Texts.oneApp(now), goal: .show(.oneApp), isOn: false)]   // no ticks: macOS doesn't say what is shown
 }
 /// Only sound: the speaker, also while it isn't connected, then the Mac's other outputs. One with the speaker's name is the
 /// same device connected in another way.
@@ -170,13 +182,14 @@ public func soundOnlyLines(_ now: Situation) -> [Line] {
 }
 
 /// Goals by the words of "--go"; an output by its line in the menu.
-public enum Target { public static let speaker = "speaker", screen = "screen", soundOnly = "sound-only", oneApp = "one-app", none = "none" }
+public enum Target { public static let speaker = "speaker", screen = "screen", soundOnly = "sound-only", oneApp = "one-app", secondScreen = "second-screen", none = "none" }
 public func goal(_ words: [String], _ now: Situation) -> Goal? {
     let hasScreen = now.choice.screen != nil
     switch words {
     case [Target.speaker]: return hasScreen ? .soundOnSpeaker : nil
     case [Target.screen]: return hasScreen ? .soundOnScreen : nil
-    case [Target.oneApp]: return hasScreen ? .oneApp : nil
+    case [Target.oneApp]: return hasScreen ? .show(.oneApp) : nil
+    case [Target.secondScreen]: return hasScreen ? .show(.secondScreen) : nil
     case [Target.soundOnly]: return .soundOnly
     case let words where words.count == 2 && words[0] == Target.soundOnly: return soundOnlyLines(now).first { $0.title == words[1] }?.goal
     default: return nil

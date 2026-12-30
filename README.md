@@ -4,7 +4,7 @@
 
 A small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on a speaker, a stereo or a phone.
 
-macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also show just one app on the TV, or send only the sound, without a TV.
+macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also use the TV as a second screen for a film while the Mac stays free, show just one app there, or send only the sound, without a TV.
 
 ## What it works with
 
@@ -70,6 +70,7 @@ $APP --devices      # the AirPlay devices on the network
 $APP --look         # opens Control Center's pages and says what it finds; presses no device
 $APP --go speaker   # sound on the sound device, picture on the picture device
 $APP --go screen    # both on the picture device
+$APP --go second-screen "Safari"    # makes the picture device a second screen and moves that app's window there
 $APP --go one-app                   # connects the picture device and opens macOS's choice of one app or window for it
 $APP --go sound-only                # sound on the sound device, no picture on the picture device
 $APP --go sound-only "Headphones"   # the same on another output of the Mac, by its name in the menu
@@ -85,7 +86,7 @@ Started from Terminal, these use Terminal's permission, not SoundSplit's own. Th
 ./test-permission.sh
 ```
 
-Tried with real devices: moving the sound both ways, reconnecting the TV, and restarting a stuck AirPlay. Tried with [UxPlay](https://github.com/FDH2/UxPlay) as the TV: only sound, and one app. It is a handy stand-in: `uxplay -n TestTV -vs fakesink -as 0` accepts a picture without showing it. Not yet tried: the admin helper, and a dropped picture that comes back by itself.
+Tried with real devices: moving the sound both ways, reconnecting the TV, the TV as a second screen, and restarting a stuck AirPlay. Tried with [UxPlay](https://github.com/FDH2/UxPlay) as the TV: only sound, and one app. It is a handy stand-in: `uxplay -n TestTV -vs fakesink -as 0` accepts a picture without showing it. Not yet tried: the admin helper, and a dropped picture that comes back by itself.
 
 ## Contribute
 

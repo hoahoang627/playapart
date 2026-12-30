@@ -51,19 +51,20 @@ struct ControlCenter {
     static func press(_ element: AXUIElement) { _ = AXUIElementPerformAction(element, kAXPressAction as CFString) }
     static func close() { if isOpen { toggle() } }
 
-    /// Opens macOS's window for what a connected screen shows, and goes on to "one app or window" there. The person picks it.
-    /// False: the window didn't open. It stays open for the person where a button in it has another name.
-    static func chooseOneApp(on device: String) -> Bool {
+    /// Opens macOS's window for what a connected screen shows and answers it. False: the window didn't open. It stays open
+    /// for the person where a button in it has another name.
+    static func choose(_ content: Content, on device: String) -> Bool {
+        let presses = ContentWords.presses(for: content)
         guard case .found(let control, _) = find(on: .screenMirroring(device: device)), let panel = app(),
               let opener = button(ContentWords.open, ContentWords.page, in: panel, where: { text($0, kAXIdentifierAttribute) == control.identifier }) else { return false }
         press(opener)
         for _ in 0..<mostLooksOnPage {
             usleep(look)
             guard let asker = NSRunningApplication.runningApplications(withBundleIdentifier: helper).first.map({ AXUIElementCreateApplication($0.processIdentifier) }),
-                  let oneApp = button([ContentWords.oneApp], ContentWords.question, in: asker) else { continue }
+                  let choice = button([presses.choice], ContentWords.question, in: asker) else { continue }
             close()   // before the picker opens
-            press(oneApp); usleep(settle)
-            if let pick = button([ContentWords.pick], ContentWords.question, in: asker) { press(pick) }
+            press(choice); usleep(settle)
+            if let confirm = button([presses.confirm], ContentWords.question, in: asker) { press(confirm) }
             return true
         }
         return false

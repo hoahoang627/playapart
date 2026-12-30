@@ -16,7 +16,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var choices = 0   // the person's; a newer one ends a repair that is still waiting
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
-    private var director: Director? { Settings.choice.map(Director.init) }
+    private var director: Director? { Settings.choice.map { Director(choice: $0, front: Self.front) } }
+    /// The app the person works in: a click on the menu bar icon doesn't change it.
+    private static var front: NSRunningApplication? { NSWorkspace.shared.frontmostApplication.flatMap { $0.activationPolicy == .regular ? $0 : nil } }
 
     override init() {
         super.init()
@@ -83,7 +85,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             add(menu, working ? Texts.working : Texts.state(now), nil)
             if !working, let message = Texts.message(outcome) { add(menu, message, nil) }
             menu.addItem(.separator())
-            lines(now, showsOneApp: keeper.showsOneApp).forEach { add(menu, $0) }
+            lines(now, content: keeper.content, front: Self.front?.localizedName).forEach { add(menu, $0) }
             menu.addItem(.sectionHeader(title: Texts.soundOnly(now)))
             soundOnlyLines(now).forEach { add(menu, $0) }
         } else {
@@ -114,9 +116,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if asked { choices += 1 }
         keeper.starting(goal, from: situation ?? director.now)
         working = true; settings.connecting(true); showIcon()
-        let showsOneApp = keeper.showsOneApp
+        let content = keeper.content
         worker.async {
-            let before = director.now, result = asked ? director.runRepairing(goal, showsOneApp: showsOneApp) : director.run(goal, showsOneApp: showsOneApp), after = director.now
+            let before = director.now, result = asked ? director.runRepairing(goal, content: content) : director.run(goal, content: content), after = director.now
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result
                 if result == .done { self.keeper.reached(goal, connectedScreen: after.screen != nil && after.screen?.id != before.screen?.id) }

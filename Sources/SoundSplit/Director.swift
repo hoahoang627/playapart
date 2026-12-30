@@ -1,5 +1,5 @@
 // Carries out the steps, one after the other, off the main thread.
-import Foundation
+import AppKit
 import SoundSplitCore
 import os
 
@@ -8,12 +8,14 @@ private let emptyScreen = OSAllocatedUnfairLock<UInt32?>(initialState: nil)
 
 struct Director {
     let choice: Choice
+    var front: NSRunningApplication?              // whose window goes to a second screen
     private static let connectSeconds = 30.0      // a TV took up to 12 s to come back (measured 2026-12-27)
     private static let dropSeconds = 5.0          // macOS drops the screen within 1 s of choosing another device
     private static let leaveSeconds = 4.0         // a stopped screen's output is gone within 1 s, or stays (measured 2026-12-30)
     private static let followSeconds = 5.0        // macOS moves the sound to a screen just after it connects
     private static let settleSeconds = 1.0        // after that move, before the sound is moved again
     private static let pollSeconds = 0.3
+    private static let extendSeconds = 15.0       // for the second screen to appear
     private static let restartSeconds = 8.0       // after AirPlay restarted, until its devices are offered again (8 s was enough, 2026-12-28)
 
     var now: Situation {
@@ -23,30 +25,36 @@ struct Director {
     }
 
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
-    /// "showsOneApp": the screen shows one app; connected anew it shows everything, so the person chooses again.
-    func runRepairing(_ goal: Goal, showsOneApp: Bool = false, log: (String) -> Void = { _ in }) -> Outcome {
-        let first = run(goal, showsOneApp: showsOneApp, log: log)
+    /// "content": what the screen shows; connected anew it shows everything, so that is chosen again.
+    func runRepairing(_ goal: Goal, content: Content? = nil, log: (String) -> Void = { _ in }) -> Outcome {
+        let first = run(goal, content: content, log: log)
         guard first == .stuck else { return first }
         log("restarting AirPlay")
         guard AirPlayReset.restart() == .restarted else { return first }
         Thread.sleep(forTimeInterval: Self.restartSeconds)
-        let second = run(goal, showsOneApp: showsOneApp, log: log)
+        let second = run(goal, content: content, log: log)
         return second == .stuck ? .stillStuck : second
     }
-    func run(_ goal: Goal, showsOneApp: Bool = false, log: (String) -> Void = { _ in }) -> Outcome {
-        let before = now, plan = steps(to: goal, from: before, showsOneApp: showsOneApp)
+    func run(_ goal: Goal, content: Content? = nil, log: (String) -> Void = { _ in }) -> Outcome {
+        let before = now, plan = steps(to: goal, from: before, content: content)
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
         if usesControlCenter, !Permission.isGiven { return .needsPermission }
         var personPicks = false   // macOS's picker is open; it looks like an open Control Center
         defer { if usesControlCenter { if !personPicks { ControlCenter.close() }; AirPlayMessages.close(about: choice) } }
+        let window = goal == .show(.secondScreen) ? front.flatMap(FrontWindow.init) : nil   // before macOS's own windows open
         for step in plan {
             log("\(step)")
+            if step == .moveWindow {
+                guard let window, let screen = choice.screen else { continue }
+                guard let place = SecondScreen.bounds(of: screen), window.move(to: place) else { return .windowNotMoved(screen) }
+                continue
+            }
             let outcome = perform(step)
             guard outcome == .done else {
                 for repair in recovery(from: step, to: goal, now: now, before: before) { log("putting back: \(repair)"); _ = perform(repair) }
                 return outcome
             }
-            if step == .chooseContent { personPicks = true }
+            if step == .chooseContent(.oneApp) { personPicks = true }
         }
         return .done
     }
@@ -86,9 +94,14 @@ struct Director {
                   wait(Self.connectSeconds, for: { AudioOutputs.currentID() == target.id }) else { return .notConnected(name) }
             return .done
         case .disconnectScreen: return disconnectScreen()
-        case .chooseContent:
+        case .chooseContent(let content):
             guard let screen = choice.screen else { return .notFound(Texts.noScreen) }
-            return ControlCenter.chooseOneApp(on: screen) ? .done : .noContentChoice(screen)
+            if content == .secondScreen, SecondScreen.bounds(of: screen) != nil { return .done }
+            let before = SecondScreen.all()
+            guard ControlCenter.choose(content, on: screen) else { return .noContentChoice(screen) }
+            guard content == .secondScreen else { return .done }
+            return wait(Self.extendSeconds) { SecondScreen.found(after: before) || SecondScreen.bounds(of: screen) != nil } ? .done : .noContentChoice(screen)
+        case .moveWindow: return .done   // see run: it needs the window from before
         }
     }
     private func disconnectScreen() -> Outcome {

@@ -19,15 +19,16 @@ public struct Keeper {
     private var screenCame: Date?
     private var repaired: Date?
     private var choice: Choice?       // the devices this is about
-    /// The screen shows one app: never brought back by itself, because it would come back as the whole screen. It stays so
-    /// until the person asks for something else with no screen there: a look without the screen can be a passing one.
-    public private(set) var showsOneApp = false
+    /// What the screen shows, nil = everything. With something else it is never brought back by itself, because it would come
+    /// back as the whole screen. It stays so until the person asks for something else with no screen there: a look without
+    /// the screen can be a passing one.
+    public private(set) var content: Content?
 
     public init() {}
     /// The person has just asked for this. Without a picture, the one there now is not wanted back, also when a step fails.
     public mutating func starting(_ goal: Goal, from now: Situation) {
-        if goal == .oneApp { showsOneApp = true } else if now.screen == nil, !now.outputs.isEmpty { showsOneApp = false }
-        if !goal.needsScreen || goal == .oneApp { forget() }
+        if let shown = goal.content { content = shown } else if now.screen == nil, !now.outputs.isEmpty { content = nil }
+        if !goal.needsScreen || goal.content != nil { forget() }
     }
     /// The Mac goes to sleep, or the person switched this off: what drops from here on is no accident.
     public mutating func forget() { wanted = nil; isOurs = false; hadScreen = false; screenCame = nil }
@@ -35,9 +36,9 @@ public struct Keeper {
     /// SoundSplit's own steps have just reached this, for the person or for a repair.
     /// "connectedScreen": these steps connected it. Else it may show something the person chose in Control Center.
     public mutating func reached(_ goal: Goal, connectedScreen: Bool) {
-        if goal == .oneApp { showsOneApp = true; return forget() }
-        if !goal.needsScreen { showsOneApp = false }
-        wanted = goal; isOurs = goal.needsScreen && !showsOneApp && (connectedScreen || isOurs); declined = nil; hadScreen = goal.needsScreen; screenCame = nil
+        if let shown = goal.content { content = shown; return forget() }
+        if !goal.needsScreen { content = nil }
+        wanted = goal; isOurs = goal.needsScreen && content == nil && (connectedScreen || isOurs); declined = nil; hadScreen = goal.needsScreen; screenCame = nil
     }
     /// "Not Now": no second question about this connection.
     public mutating func decline(_ now: Situation) { declined = now.speaker?.id }
@@ -45,7 +46,7 @@ public struct Keeper {
     /// "personAtControls": Control Center is open, so the change was somebody's click.
     public mutating func see(_ now: Situation, personAtControls: Bool, at time: Date) -> Care {
         if now.outputs.isEmpty { return .nothing }   // CoreAudio didn't answer: nobody knows
-        if let choice, choice != now.choice { forget(); showsOneApp = false }
+        if let choice, choice != now.choice { forget(); content = nil }
         choice = now.choice
         let hasScreen = now.screen != nil
         defer { hadScreen = hasScreen }

@@ -6,7 +6,7 @@ enum Option { static let status = "--status", look = "--look", devices = "--devi
 enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
 func show(_ lines: [Line]) { lines.forEach { print(($0.isOn ? "✓ " : "  ") + $0.title) } }
-let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.go) \(Target.oneApp) | \(Option.go) \(Target.soundOnly) [<output>] | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
+let usage = "SoundSplit [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.permission) | \(Option.go) \(Target.speaker) | \(Option.go) \(Target.screen) | \(Option.go) \(Target.oneApp) | \(Option.go) \(Target.secondScreen) [<app>] | \(Option.go) \(Target.soundOnly) [<output>] | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
 
@@ -26,8 +26,10 @@ case Option.devices:
 case Option.permission: print(Permission.isGiven ? Texts.permissionGiven : Texts.permissionMissing); exit(Permission.isGiven ? ExitCode.done : ExitCode.failed)
 case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
 case Option.go where !values.isEmpty:
-    let director = chosen()
-    guard let goal = goal(values, director.now) else { fputs(usage + "\n", stderr); exit(ExitCode.usage) }
+    var director = chosen()
+    let app = values.first == Target.secondScreen && values.count == 2 ? values[1] : nil   // the app in front is Terminal
+    director.front = app.flatMap { name in NSWorkspace.shared.runningApplications.first { $0.localizedName == name && $0.activationPolicy == .regular } }
+    guard let goal = goal(app == nil ? values : [values[0]], director.now) else { fputs(usage + "\n", stderr); exit(ExitCode.usage) }
     let outcome = director.runRepairing(goal) { print($0) }
     print(Texts.message(outcome) ?? "done"); print(Texts.state(director.now)); exit(outcome == .done ? ExitCode.done : ExitCode.failed)
 case Option.choose where values.count == 2:

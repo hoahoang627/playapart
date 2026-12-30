@@ -7,6 +7,7 @@ public enum Outcome: Equatable {
     case notFound(String)     // the device wasn't offered in Control Center
     case notConnected(String) // chosen, but macOS didn't connect it in time
     case notStopped(String)   // the picture is still there
+    case windowNotMoved(String)  // the second screen is there
     case noContentChoice(String) // macOS's choice of what the screen shows didn't open
     case stuck                // connected by name, but macOS can't start sound on it
     case stillStuck           // the same after AirPlay was restarted
@@ -57,13 +58,17 @@ public enum Texts {
         let sound = now.outputs.first { $0.id == now.currentID }?.name ?? noOutput
         return "Sound: \(sound)" + (now.choice.screen.map { "   Picture on \($0): \(now.screen == nil ? "no" : "yes")" } ?? "")
     }
+    public static func secondScreen(_ now: Situation, front: String?) -> String {
+        let screen = now.choice.screen ?? noOutput
+        return front.map { "Move “\($0)” to \(screen), as a second screen" } ?? "Use \(screen) as a second screen"
+    }
     public static func oneApp(_ now: Situation) -> String { "Show only one app on \(now.choice.screen ?? noOutput)…" }
     public static func notByAirPlay(_ name: String) -> String { "\(name) (not by AirPlay)" }
     /// Above the lines for only sound.
     public static func soundOnly(_ now: Situation) -> String { "Only sound" + (now.choice.screen.map { ", no picture on \($0)" } ?? "") }
-    public static func soundOnSpeaker(_ now: Situation, showsOneApp: Bool = false) -> String {
+    public static func soundOnSpeaker(_ now: Situation, content: Content? = nil) -> String {
         let blinks = now.screen != nil && steps(to: .soundOnSpeaker, from: now).contains(.chooseSpeaker)
-        return "Sound on \(now.choice.speaker), picture on \(now.choice.screen ?? noOutput)" + (blinks ? (showsOneApp ? " (you pick the app again)" : " (the picture goes dark for a moment)") : "")
+        return "Sound on \(now.choice.speaker), picture on \(now.choice.screen ?? noOutput)" + (blinks ? (content == .oneApp ? " (you pick the app again)" : " (the picture goes dark for a moment)") : "")
     }
     public static func soundOnScreen(_ now: Situation) -> String { "Sound and picture on \(now.choice.screen ?? noOutput)" }
     public static func message(_ outcome: Outcome) -> String? {
@@ -74,6 +79,7 @@ public enum Texts {
         case .notConnected(let name): return "The Mac couldn't connect to “\(name)”. Try again"
         case .notStopped(let name): return "The picture on “\(name)” didn't stop. Stop it in Control Center › Screen Mirroring"
         case .lost: return "SoundSplit couldn't find its way in Control Center. Close it and try again"
+        case .windowNotMoved(let name): return "“\(name)” is a second screen now, but the window didn't go there. Drag it over the edge of the Mac's screen"
         case .noContentChoice(let name): return "macOS didn't open its choice. In Control Center › Screen Mirroring, choose what “\(name)” shows"
         case .stuck: return "The Mac's AirPlay is stuck. Choose the line again to restart it"
         case .stillStuck: return "AirPlay is still stuck. Switch the speaker off and on, or restart the Mac"
@@ -84,7 +90,7 @@ public enum Texts {
 extension Texts {
     /// Under the permission. "asked": the person has pressed the button already.
     public static func permission(given: Bool, asked: Bool, route: PermissionRoute) -> String {
-        if given { return "SoundSplit may press the AirPlay buttons in Control Center, and OK on macOS's messages about your two devices." }
+        if given { return "SoundSplit may press the AirPlay buttons in Control Center, and OK on macOS's messages about your two devices. It moves a window to the TV when you choose that." }
         guard asked else { return "macOS lets an app connect AirPlay devices only by pressing Control Center's buttons, and only when you allow it." }
         switch route {
         case .question: return "Switch on SoundSplit in the list macOS shows. Then come back here: this line changes by itself."
@@ -97,7 +103,7 @@ extension Texts {
         2. Choose “\(PermissionWords.wholeMac)”.
         3. Confirm each warning, then click “\(PermissionWords.confirm)”.
         4. Come back here: this line changes by itself.
-        macOS warns you because this lets an app control the whole Mac. SoundSplit uses it only for the AirPlay buttons in Control Center and for OK on macOS's messages about your two devices.
+        macOS warns you because this lets an app control the whole Mac. SoundSplit uses it only for the AirPlay buttons in Control Center, for OK on macOS's messages about your two devices, and to move a window to the TV when you choose that.
         """
     public static func helper(allowed: Bool, asked: Bool) -> String {
         if allowed { return "A small helper restarts AirPlay for SoundSplit. It can do nothing else." }

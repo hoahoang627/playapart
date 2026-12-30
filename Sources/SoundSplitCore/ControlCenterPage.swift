@@ -59,8 +59,13 @@ public enum ContentWords {
     public static let folder = "/System/Library/CoreServices/ControlCenter.app/Contents/Resources/"
     public static let page = "ScreenMirroring.loctable", question = "ScreenMirroringAlert.loctable"
     public static let open = ["Choose Content", "Change"]     // the button beside a connected screen; the second is its older name
-    /// "Start Mirroring" is never pressed: it can mean the whole screen.
-    public static let oneApp = "Window or App", pick = "Choose Window or App"
+    /// What to press there, one after the other. Never "Start Mirroring": it can mean the whole screen.
+    public static func presses(for content: Content) -> (choice: String, confirm: String) {
+        switch content {
+        case .oneApp: return ("Window or App", "Choose Window or App")
+        case .secondScreen: return ("Extended Display", "Extend Display")
+        }
+    }
 
     /// A text in all languages: which one Control Center uses doesn't matter then.
     public static func all(_ keys: [String], in table: [String: Any]) -> Set<String> {
