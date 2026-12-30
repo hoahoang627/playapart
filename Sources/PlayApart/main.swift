@@ -62,6 +62,8 @@ case Option.drawSettings where values.count == 1:   // a picture of the Settings
 case let unknown? where unknown.hasPrefix(Option.prefix): fputs(usage + "\n", stderr); exit(ExitCode.usage)
 default:
     let app = NSApplication.shared
+    // Another copy, for example under the app's first name: two would press the same buttons.
+    NSRunningApplication.runningApplications(withBundleIdentifier: Helper.app).filter { $0 != .current }.forEach { $0.terminate() }
     app.setActivationPolicy(.accessory)
     let menu = StatusMenu()
     withExtendedLifetime(menu) { app.run() }

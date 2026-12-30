@@ -545,6 +545,12 @@ final class MostOfTheScreenTests: XCTestCase {
     }
 }
 
+/// Saved on people's Macs under the app's first name: a new spelling would lose their choice, or ask for the permission again.
+final class FirstNameTests: XCTestCase {
+    private let onlySound = "soundsplit:no-screen", id = "com.hoahoang.soundsplit"
+    func testWhatIsSavedStaysReadable() { XCTAssertEqual(Choice.noScreen, onlySound); XCTAssertNil(Choice(chosenSpeaker: "Phone", chosenScreen: onlySound)?.screen); XCTAssertEqual(Helper.app, id) }
+}
+
 final class LogTests: XCTestCase {
     func testTheLogNamesNoDevice() {
         XCTAssertEqual(kind(Step.moveSoundTo(uid: headphones.uid, name: headphones.name)), "moveSoundTo"); XCTAssertEqual(kind(Outcome.noWindow(phone.name)), "noWindow")

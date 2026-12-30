@@ -43,7 +43,7 @@ You need macOS 14 or later, on Apple silicon or Intel (Intel not tried yet). It 
 
 1. Download `PlayApart.zip` from the [latest release](https://github.com/hoahoang627/playapart/releases/latest), open it, and move PlayApart to your Applications folder.
 2. Open it. macOS asks once whether to open an app from the internet. The app is signed and checked by Apple (notarized).
-3. If you have **SoundSplit**, this app under its first name: quit it from its menu and delete it. Your settings and the permission stay.
+3. If you have **SoundSplit**, this app under its first name: delete it. Your settings and the permission stay. If it opened together with your Mac, or restarted AirPlay without a password, switch that on again in PlayApart's Settings.
 
 To check your download: `shasum -a 256 PlayApart.zip` must match `PlayApart.zip.sha256` in the release.
 

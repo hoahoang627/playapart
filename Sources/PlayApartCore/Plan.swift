@@ -3,7 +3,7 @@ import Foundation
 
 /// The AirPlay names of the devices the person chose.
 public struct Choice: Equatable {
-    public static let noScreen = "playapart:no-screen"   // chosen as the screen, and no device's name: only sound, no TV
+    public static let noScreen = "soundsplit:no-screen"   // chosen as the screen: only sound, no TV. Saved on people's Macs, so it keeps the first name
     public let speaker: String        // gets the sound
     public let screen: String?        // keeps the picture; nil = only sound, no TV
     public init(speaker: String, screen: String?) { self.speaker = speaker; self.screen = screen }
