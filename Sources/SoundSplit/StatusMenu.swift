@@ -83,7 +83,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             add(menu, working ? Texts.working : Texts.state(now), nil)
             if !working, let message = Texts.message(outcome) { add(menu, message, nil) }
             menu.addItem(.separator())
-            lines(now).forEach { add(menu, $0) }
+            lines(now, showsOneApp: keeper.showsOneApp).forEach { add(menu, $0) }
             menu.addItem(.sectionHeader(title: Texts.soundOnly(now)))
             soundOnlyLines(now).forEach { add(menu, $0) }
         } else {
@@ -112,14 +112,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func start(_ goal: Goal, asked: Bool) {
         guard !working, !settings.isRestarting, let director else { return }
         if asked { choices += 1 }
-        keeper.starting(goal)
+        keeper.starting(goal, from: situation ?? director.now)
         working = true; settings.connecting(true); showIcon()
         let showsOneApp = keeper.showsOneApp
         worker.async {
-            let result = asked ? director.runRepairing(goal, showsOneApp: showsOneApp) : director.run(goal), after = director.now
+            let before = director.now, result = asked ? director.runRepairing(goal, showsOneApp: showsOneApp) : director.run(goal, showsOneApp: showsOneApp), after = director.now
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result
-                if result == .done { self.keeper.reached(goal) }
+                if result == .done { self.keeper.reached(goal, connectedScreen: after.screen != nil && after.screen?.id != before.screen?.id) }
                 guard asked else { if result == .stuck { self.offerRepair(goal, after) }; return self.refresh() }
                 self.refresh()
                 switch reaction(to: result) {

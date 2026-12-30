@@ -25,22 +25,16 @@ struct Director {
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
     /// "showsOneApp": the screen shows one app; connected anew it shows everything, so the person chooses again.
     func runRepairing(_ goal: Goal, showsOneApp: Bool = false, log: (String) -> Void = { _ in }) -> Outcome {
-        let old = now.screen?.id, outcome = repairing(goal, log: log)
-        guard showsOneApp, goal != .oneApp, let new = now.screen?.id, new != old else { return outcome }
-        let choice = run(.oneApp, log: log)
-        return outcome == .done ? choice : outcome
-    }
-    private func repairing(_ goal: Goal, log: (String) -> Void) -> Outcome {
-        let first = run(goal, log: log)
+        let first = run(goal, showsOneApp: showsOneApp, log: log)
         guard first == .stuck else { return first }
         log("restarting AirPlay")
         guard AirPlayReset.restart() == .restarted else { return first }
         Thread.sleep(forTimeInterval: Self.restartSeconds)
-        let second = run(goal, log: log)
+        let second = run(goal, showsOneApp: showsOneApp, log: log)
         return second == .stuck ? .stillStuck : second
     }
-    func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
-        let before = now, plan = steps(to: goal, from: before)
+    func run(_ goal: Goal, showsOneApp: Bool = false, log: (String) -> Void = { _ in }) -> Outcome {
+        let before = now, plan = steps(to: goal, from: before, showsOneApp: showsOneApp)
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
         if usesControlCenter, !Permission.isGiven { return .needsPermission }
         var personPicks = false   // macOS's picker is open; it looks like an open Control Center

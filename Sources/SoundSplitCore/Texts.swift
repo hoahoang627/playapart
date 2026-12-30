@@ -61,9 +61,9 @@ public enum Texts {
     public static func notByAirPlay(_ name: String) -> String { "\(name) (not by AirPlay)" }
     /// Above the lines for only sound.
     public static func soundOnly(_ now: Situation) -> String { "Only sound" + (now.choice.screen.map { ", no picture on \($0)" } ?? "") }
-    public static func soundOnSpeaker(_ now: Situation) -> String {
+    public static func soundOnSpeaker(_ now: Situation, showsOneApp: Bool = false) -> String {
         let blinks = now.screen != nil && steps(to: .soundOnSpeaker, from: now).contains(.chooseSpeaker)
-        return "Sound on \(now.choice.speaker), picture on \(now.choice.screen ?? noOutput)" + (blinks ? " (the picture goes dark for a moment)" : "")
+        return "Sound on \(now.choice.speaker), picture on \(now.choice.screen ?? noOutput)" + (blinks ? (showsOneApp ? " (you pick the app again)" : " (the picture goes dark for a moment)") : "")
     }
     public static func soundOnScreen(_ now: Situation) -> String { "Sound and picture on \(now.choice.screen ?? noOutput)" }
     public static func message(_ outcome: Outcome) -> String? {

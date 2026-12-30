@@ -93,7 +93,9 @@ The sound stays where it is. To pick another app, choose the line again.
 
 **While the TV connects, it shows your whole screen for a few seconds,** until you have picked something: macOS starts that way. If you cancel, the whole screen stays on the TV. Choose a device under **Only sound** to stop it.
 
-If the picture drops, SoundSplit doesn't bring it back by itself, because it would come back as the whole screen.
+If the picture drops, SoundSplit doesn't bring it back by itself, because it would come back as the whole screen. When another menu line has to connect the TV anew, macOS asks you again what to show.
+
+**The window has to stay visible on the Mac.** A window in full screen is on a desktop of its own: when you go to another one, the TV may show nothing. Leave full screen, and don't cover the window completely. To watch something in full screen on the TV and use the Mac for other things, make the TV a second screen instead: Control Center › Screen Mirroring › **Choose Content** › **Extended Display**.
 
 This needs the [permission](#allow-it-to-connect-devices-once) to connect devices, and a macOS that offers it; it was tried on macOS 27.3.1. SoundSplit opens macOS's own window for it; what the TV shows is always your choice there.
 

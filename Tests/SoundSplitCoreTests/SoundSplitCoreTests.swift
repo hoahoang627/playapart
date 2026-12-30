@@ -147,6 +147,16 @@ final class OneAppTests: XCTestCase {
         XCTAssertEqual(steps(to: .oneApp, from: situation([speakers, headphones], current: headphones)), [.connectScreen, .chooseContent, .moveSoundTo(uid: headphones.uid, name: headphones.name)])
         XCTAssertEqual(steps(to: .oneApp, from: situation([speakers])), [.connectScreen, .chooseContent, .moveSoundToScreen])
     }
+    func testAnotherLineNeverShowsTheWholeScreenUnasked() {   // the speaker isn't connected: choosing it drops the TV
+        let now = situation([speakers, tv], current: tv), plan = steps(to: .soundOnSpeaker, from: now, showsOneApp: true)
+        XCTAssertEqual(plan, [.chooseSpeaker, .connectScreen, .chooseContent, .moveSoundToSpeaker])
+        XCTAssertEqual(steps(to: .soundOnSpeaker, from: now, showsOneApp: false), [.chooseSpeaker, .connectScreen, .moveSoundToSpeaker])
+        XCTAssertEqual(steps(to: .oneApp, from: situation([speakers, phone], current: phone), showsOneApp: true).filter { $0 == .chooseContent }.count, 1)
+        XCTAssertNotEqual(lines(now, showsOneApp: true)[0].title, lines(now)[0].title, "the line says that you pick again")
+        let anew = situation([phone, Output(id: 11, name: screenName, uid: "cc:dd-999-screen")])
+        XCTAssertEqual(recovery(from: .chooseContent, to: .soundOnSpeaker, now: anew, before: now), [.disconnectScreen], "nobody picked: nothing is shown")
+        XCTAssertEqual(recovery(from: .chooseContent, to: .soundOnSpeaker, now: now, before: now), [])
+    }
     func testTheMenuOffersItOnlyWithATV() {
         XCTAssertTrue(lines(situation([speakers])).contains { $0.goal == .oneApp && $0.title.contains(screenName) })
         XCTAssertFalse(lines(situation([speakers], choice: speakerOnly)).contains { $0.goal == .oneApp })
