@@ -7,7 +7,6 @@ import os
 enum SecondScreen {
     private static let most: UInt32 = 16
     private static let made = OSAllocatedUnfairLock<CGDirectDisplayID?>(initialState: nil)
-    private static let filling = OSAllocatedUnfairLock<pid_t?>(initialState: nil)   // the app last seen in full screen there
     private static let tries = 3, lookSeconds = 1.5
 
     static func all() -> Set<CGDirectDisplayID> {
@@ -20,29 +19,38 @@ enum SecondScreen {
         made.withLock { $0 = new }
         return true
     }
-    /// Where it is, in the coordinates that windows use; nil when it isn't there.
-    static func bounds(of device: String) -> CGRect? {
-        let there = all(), known = made.withLock { $0 }
-        guard let id = known.flatMap({ there.contains($0) ? $0 : nil }) ?? named(device), CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay else { return nil }
-        return CGDisplayBounds(id)
+    /// Where it is, in the coordinates that windows use; nil when it isn't there or shows the same as another display.
+    static func bounds(of device: String) -> CGRect? { display(of: device).map(CGDisplayBounds) }
+    /// Whether it is a desktop of its own. nil: it is the Mac's only display (the lid is closed), and nobody can tell.
+    static func isThere(_ device: String) -> Bool? {
+        guard display(of: device) != nil else { return false }
+        return online() > 1 ? true : nil
     }
-    /// Remembers which app fills the screen, also when the person moved it there. Nobody does: the last one stays, because
-    /// this look can come just when the lid is closed.
-    static func remember(on device: String) {
-        guard let place = bounds(of: device), let id = owners(filling: place).first(where: { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular }) else { return }
-        filling.withLock { $0 = id }
+    private static func display(of device: String) -> CGDirectDisplayID? {
+        let there = all(), known = made.withLock { $0 }
+        guard let id = known.flatMap({ there.contains($0) ? $0 : nil }) ?? named(device), CGDisplayIsInMirrorSet(id) == 0 else { return nil }
+        return id
+    }
+    /// All displays, also those that only repeat another one.
+    private static func online() -> Int {
+        var count: UInt32 = 0
+        return CGGetOnlineDisplayList(0, nil, &count) == .success ? Int(count) : 0
+    }
+    /// The app that fills the screen, also when the person moved it there.
+    static func filledBy(on device: String) -> pid_t? {
+        bounds(of: device).flatMap { owners(filling: $0).first { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular } }
     }
     /// Shows that app's window again when another desktop covers it. Off the main thread: it waits. True: it is seen.
-    static func bringForward(on device: String) -> Bool {
-        guard let id = filling.withLock({ $0 }), let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return false }
+    @discardableResult static func bringForward(_ id: pid_t, on device: String) -> Bool {
+        guard let app = NSRunningApplication(processIdentifier: id), !app.isTerminated else { return false }
         let element = AXUIElementCreateApplication(id)
-        for attempt in 0..<tries {
-            if let place = bounds(of: device), owners(filling: place).contains(id) { return true }
+        func isSeen() -> Bool { bounds(of: device).map { owners(filling: $0).contains(id) } ?? false }
+        for attempt in 0..<tries where !isSeen() {
             if attempt > 0 { DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) } }   // it may be the front app already
             AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFTypeRef)   // macOS goes to its desktop
             Thread.sleep(forTimeInterval: lookSeconds)
         }
-        return bounds(of: device).map { owners(filling: $0).contains(id) } ?? false
+        return isSeen()
     }
     /// The apps with a window that fills the place, on the desktop that shows now.
     private static func owners(filling place: CGRect) -> [pid_t] {
@@ -60,17 +68,19 @@ enum SecondScreen {
     }
 }
 
-/// The window an app had in front.
+/// The window an app had in front, or in full screen.
 struct FrontWindow {
     private static let fullScreen = "AXFullScreen"          // no constant for it in the SDK
     private static let changeSeconds = 3.0, settle: UInt32 = 700_000, pause: UInt32 = 200_000   // µs
     private static let tries = 3   // just after a move an app can ignore the wish for full screen (Chrome, 2026-12-30)
     private let window: AXUIElement
 
-    init?(of app: NSRunningApplication) {
+    init?(of app: NSRunningApplication, inFullScreen: Bool) {
         let element = AXUIElementCreateApplication(app.processIdentifier)
-        guard let found = ControlCenter.value(element, kAXFocusedWindowAttribute) ?? (ControlCenter.value(element, kAXWindowsAttribute) as? [AXUIElement])?.first else { return nil }
-        window = found as! AXUIElement
+        let all = ControlCenter.value(element, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        guard let found = (inFullScreen ? all.first { ControlCenter.value($0, Self.fullScreen) as? Bool == true } : nil)
+                ?? ControlCenter.value(element, kAXFocusedWindowAttribute).map({ $0 as! AXUIElement }) ?? all.first else { return nil }
+        window = found
     }
     /// To the middle of that place, then full screen there: on a screen of its own, where the Mac's stays free.
     func move(to place: CGRect) -> Bool {

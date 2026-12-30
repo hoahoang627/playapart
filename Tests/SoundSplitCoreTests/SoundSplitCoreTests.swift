@@ -92,6 +92,8 @@ final class SoundOnlyTests: XCTestCase {
     func testAnEmptyConnectionIsLookedAtAgain() {   // a new picture may use it
         let now = Situation(outputs: [speakers, headphones, phone, tv], currentID: phone.id, choice: choice, emptyScreen: tv.id)
         XCTAssertTrue(steps(to: .soundOnly, from: now).contains(.disconnectScreen)); XCTAssertTrue(steps(to: onHeadphones, from: now).contains(.disconnectScreen))
+        let sound = goal(sound: .output(uid: headphones.uid, name: headphones.name), now, shows: .same)
+        XCTAssertEqual(steps(to: sound, from: now), [toHeadphones], "a click on a sound doesn't touch the picture")
         XCTAssertFalse(Situation(outputs: [speakers], currentID: nil, choice: choice, emptyScreen: tv.id).hasEmptyScreen)
     }
     func testADeviceConnectedInTwoWaysHasTwoNames() {
@@ -129,7 +131,7 @@ final class OneAppTests: XCTestCase {
         let now = situation([speakers, tv], current: tv)
         for picture in [Showing.oneApp, .secondScreen] {
             let goal = goal(sound: .speaker, now, shows: picture)
-            XCTAssertEqual(steps(to: goal, from: now), [.chooseSpeaker, .connectScreen, .chooseContent(picture), .moveSoundToSpeaker])
+            XCTAssertEqual(steps(to: goal, from: now), [.chooseSpeaker, .connectScreen, .chooseContent(picture), .moveSoundToSpeaker] + (picture == .secondScreen ? [.moveWindow] : []), "and the film goes back there")
             let anew = situation([phone, Output(id: 11, name: screenName, uid: "cc:dd-999-screen")])
             XCTAssertEqual(recovery(from: .chooseContent(picture), to: goal, now: anew, before: now), [.disconnectScreen], "nothing was chosen: nothing is shown")
             XCTAssertEqual(recovery(from: .chooseContent(picture), to: goal, now: now, before: now), [])
@@ -212,7 +214,7 @@ final class TextsTests: XCTestCase {
     }
     func testEveryProblemHasAMessage() {
         XCTAssertNil(Texts.message(.done))
-        for problem in [Outcome.needsPermission, .notFound(screenName), .notConnected(screenName), .notStopped(screenName), .noContentChoice(screenName), .windowNotMoved(screenName), .stuck, .lost] { XCTAssertNotNil(Texts.message(problem)) }
+        for problem in [Outcome.needsPermission, .notFound(screenName), .notConnected(screenName), .notStopped(screenName), .noContentChoice(screenName), .windowNotMoved(screenName), .noWindow(screenName), .needsLid(screenName), .stuck, .stillStuck, .lost] { XCTAssertNotNil(Texts.message(problem)) }
     }
 }
 
@@ -278,6 +280,7 @@ final class RecoveryTests: XCTestCase {
     func testNobodyIsLeftInSilence() {
         XCTAssertEqual(recovery(from: .moveSoundToSpeaker, to: .soundOnly, now: situation([phone, tv]), before: withTV), [.moveSoundToScreen], "a dead speaker, the TV still there")
         XCTAssertEqual(recovery(from: .moveSoundToSpeaker, to: .soundOnly, now: situation([phone, headphones]), before: withoutTV), [toHeadphones], "back to the headphones")
+        XCTAssertEqual(recovery(from: .disconnectScreen, to: onHeadphones, now: situation([headphones, tv]), before: withTV), [toHeadphones], "the picture stays, the sound goes where it is wanted")
         XCTAssertEqual(recovery(from: toHeadphones, to: onHeadphones, now: situation([tv]), before: withTV), [])
     }
     func testAFailedChoiceOfOneAppShowsNothing() {   // the TV was connected only for that, and shows everything until then
@@ -390,7 +393,7 @@ final class MenuTests: XCTestCase {
     func testOneTickInEachGroupAndItIsTheTruth() {
         for shows in [Showing.same, .secondScreen, .oneApp] {
             let on = pictures(situation(connected, current: phone), shows: shows).filter(\.isOn)
-            XCTAssertEqual(on.count, 1); XCTAssertEqual(on[0].goal.picture, shows)
+            XCTAssertEqual(on.map(\.goal.picture), shows == .oneApp ? [] : [shows], "whether an app was picked, nobody knows")
             XCTAssertEqual(pictures(situation([speakers, phone], current: phone), shows: shows).filter(\.isOn).map(\.goal.picture), [.nothing], "no picture without the TV")
         }
         for (output, sound) in [(phone, Sound.speaker), (tv, .screen), (headphones, .output(uid: headphones.uid, name: headphones.name))] {
@@ -406,6 +409,11 @@ final class MenuTests: XCTestCase {
         for line in pictures(now) { XCTAssertEqual(line.goal.sound, sound, "headphones stay headphones, also when the TV is connected") }
     }
     func testASoundLineLeavesThePictureAsItIs() {
+        let screenSteps: [Step] = [.connectScreen, .disconnectScreen, .chooseSpeaker, .moveWindow]
+        for shows in [Showing.same, .secondScreen, .oneApp] {
+            let now = situation(connected, current: phone)
+            for line in soundLines(now, shows: shows) { XCTAssertFalse(steps(to: line.goal, from: now).contains { screenSteps.contains($0) || $0.needsControlCenter }, line.title) }
+        }
         for shows in [Showing.same, .secondScreen, .oneApp] { XCTAssertTrue(soundLines(situation(connected, current: phone), shows: shows).allSatisfy { $0.goal.picture == shows && $0.goal.chosen == .sound }) }
         for line in soundLines(situation([speakers, headphones], current: speakers), shows: .oneApp) {
             XCTAssertEqual(line.goal.picture, .nothing); XCTAssertFalse(steps(to: line.goal, from: situation([speakers, headphones], current: speakers)).contains(.connectScreen), "no TV is connected for a sound")
@@ -416,6 +424,11 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(steps(to: line.goal, from: now), [.chooseSpeaker, .connectScreen, .moveSoundToSpeaker])
         XCTAssertEqual(goal(picture: .same, now, habit: .screen).sound, .screen)
         XCTAssertEqual(goal(picture: .same, now, habit: .other).sound, .output(uid: speakers.uid, name: speakers.name))
+    }
+    func testOnlyASoundChoiceIsAHabit() {
+        XCTAssertEqual(habit(after: goal(sound: .speaker, situation(connected), shows: .same)), .speaker); XCTAssertEqual(habit(after: goal(sound: .screen, situation(connected), shows: .same)), .screen)
+        XCTAssertEqual(habit(after: goal(sound: .output(uid: speakers.uid, name: speakers.name), situation(connected), shows: .same)), .other)
+        for line in pictures(situation(connected, current: tv)) { XCTAssertNil(habit(after: line.goal), line.title) }
     }
     func testNothingTakesTheSoundOffTheTV() {
         XCTAssertEqual(goal(picture: .nothing, situation(connected, current: tv), habit: .screen).sound, .speaker)
@@ -429,7 +442,7 @@ final class MenuTests: XCTestCase {
         XCTAssertFalse(pictures(now, front: nil).contains { $0.title.contains(film) })
         let there = pictures(now, shows: .secondScreen).filter { $0.goal.picture == .secondScreen }
         XCTAssertEqual(there.map(\.isOn), [true, false], "it is one now, and another app can go there")
-        XCTAssertFalse(steps(to: there[0].goal, from: now).contains(.moveWindow)); XCTAssertTrue(steps(to: there[1].goal, from: now).contains(.moveWindow))
+        XCTAssertEqual(steps(to: there[0].goal, from: now), [], "a click on how it is changes nothing"); XCTAssertNil(habit(after: there[0].goal)); XCTAssertTrue(steps(to: there[1].goal, from: now).contains(.moveWindow))
     }
     func testTheTVIsASoundOnlyWhileItIsConnected() {
         XCTAssertTrue(soundLines(situation(connected), shows: .same).contains { $0.goal.sound == .screen })
@@ -451,21 +464,43 @@ final class MenuTests: XCTestCase {
 }
 
 final class SecondScreenTests: XCTestCase {
-    func testASecondScreenIsSeenAndNotRemembered() {
-        for known in [Showing.nothing, .same, .secondScreen, .oneApp] { XCTAssertEqual(shown(known, isSecondScreen: true), .secondScreen) }
+    private let film: Int32 = 100, mail: Int32 = 200, start = Date(timeIntervalSince1970: 0), soon = 1.0, later = LidWatch.passingSeconds + 1
+    private var lid = LidWatch()
+    private func see(_ isSecondScreen: Bool?, _ app: Int32? = nil, after seconds: Double) -> Int32? { lid.see(isSecondScreen: isSecondScreen, filledBy: app, at: start.addingTimeInterval(seconds)) }
+    override func setUp() { lid = LidWatch() }
+
+    func testTheDisplaysSayWhetherItIsASecondScreen() {
+        for known in [Showing.same, .secondScreen, .oneApp] {
+            XCTAssertEqual(shown(known, isSecondScreen: true), .secondScreen); XCTAssertEqual(shown(known, isSecondScreen: nil), known, "with the lid closed nobody can tell")
+        }
         XCTAssertEqual(shown(.secondScreen, isSecondScreen: false), .same, "changed in Control Center"); XCTAssertEqual(shown(.oneApp, isSecondScreen: false), .oneApp)
     }
-    func testTheFilmComesForwardWhenTheLidIsClosed() {
-        var lid = LidWatch()
-        XCTAssertFalse(lid.see(screens: 2, isSecondScreen: true)); XCTAssertFalse(lid.see(screens: 0, isSecondScreen: false), "the displays are changing")
-        XCTAssertTrue(lid.see(screens: 1, isSecondScreen: true))
-        XCTAssertFalse(lid.see(screens: 1, isSecondScreen: true), "once: the person may go to another window then")
-        XCTAssertFalse(lid.see(screens: 2, isSecondScreen: true)); XCTAssertTrue(lid.see(screens: 1, isSecondScreen: true), "and at the next closing")
+    func testTheFilmComesForwardOnceForEachClosing() {
+        XCTAssertNil(see(true, film, after: 0))
+        XCTAssertEqual(see(nil, after: 1000), film)
+        XCTAssertNil(see(nil, film, after: 1001), "once: the person may go to another window then"); XCTAssertNil(see(nil, after: 1100))
+        XCTAssertNil(see(true, film, after: 2000)); XCTAssertEqual(see(nil, after: 3000), film, "and at the next closing")
     }
-    func testNothingComesForwardWithoutASecondScreen() {
-        var lid = LidWatch()
-        XCTAssertFalse(lid.see(screens: 1, isSecondScreen: true), "it was the only one from the start")
-        _ = lid.see(screens: 2, isSecondScreen: true); XCTAssertFalse(lid.see(screens: 1, isSecondScreen: false), "the TV went, the Mac's screen stayed")
-        XCTAssertFalse(lid.see(screens: 1, isSecondScreen: true))
+    func testOneMissedLookWhileTheDisplaysChangeIsForgiven() {
+        for missed in [true, false] {
+            lid = LidWatch(); _ = see(true, film, after: 0); XCTAssertNil(see(missed, after: 1000))
+            XCTAssertEqual(see(nil, after: 1000 + soon), film)
+        }
+    }
+    func testAnAppThatLeftTheTVStaysWhereItIs() {
+        for gone in [true, false] {   // out of full screen; or the TV was disconnected or mirrors again
+            lid = LidWatch(); _ = see(true, film, after: 0); XCTAssertNil(see(gone, after: 1000))
+            XCTAssertNil(see(nil, after: 1000 + later))
+        }
+    }
+    func testTheAppThatIsThereNow() {
+        _ = see(true, film, after: 0); _ = see(true, mail, after: 10)
+        XCTAssertEqual(see(nil, after: 1000), mail)
+    }
+    func testNothingComesForwardWhenTheLidWasClosedFromTheStart() { XCTAssertNil(see(nil, film, after: 0)); XCTAssertNil(see(nil, after: 10)) }
+    func testTheMacIsNotLeftWithoutAnyScreen() {
+        let onTV = situation([speakers, tv], current: tv), plan = steps(to: goal(sound: .speaker, onTV, shows: .secondScreen), from: onTV)
+        XCTAssertTrue(needsLid(plan, from: onTV, isOnlyScreen: true)); XCTAssertFalse(needsLid(plan, from: onTV, isOnlyScreen: false))
+        XCTAssertFalse(needsLid([.moveSoundToSpeaker], from: situation([phone, tv]), isOnlyScreen: true)); XCTAssertFalse(needsLid([.chooseSpeaker], from: situation([speakers]), isOnlyScreen: true), "no TV to lose")
     }
 }

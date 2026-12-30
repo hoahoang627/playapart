@@ -88,7 +88,7 @@ public enum Step: Equatable {
     case moveSoundToSpeaker
     case moveSoundToScreen
     case moveSoundTo(uid: String, name: String)
-    case moveWindow        // the front app's window goes to the second screen
+    case moveWindow        // to the second screen: the front app's, or the one that was there before
     public var needsControlCenter: Bool {
         switch self {
         case .chooseSpeaker, .connectScreen, .disconnectScreen, .chooseContent: return true
@@ -120,6 +120,9 @@ extension Sound {
         }
     }
 }
+
+/// What a choice says about that; nil: nothing.
+public func habit(after goal: Goal) -> SoundHabit? { goal.chosen == .sound ? goal.sound?.habit : nil }
 
 /// The person chose what the screen shows. The sound stays where it is; but a screen that is connected anew takes it along,
 /// and from the Mac's own speakers it then goes where the person usually wants it.
@@ -154,13 +157,14 @@ public func steps(to goal: Goal, from now: Situation) -> [Step] {
         // The picture first: when the sound is on the Mac's own speakers while it stops, the screen's output stays in the
         // list (macOS 27.3.1, 2026-12-30). Sound that is there already stays: nobody's headphones go to the TV for that.
         // To the speaker it goes before that too, so that it isn't heard from the Mac meanwhile.
-        return speakerFirst + (now.mayHavePicture ? (goal.sound == .speaker ? move : []) + [.disconnectScreen] : []) + move
+        let stops = goal.chosen == .picture && now.mayHavePicture
+        return speakerFirst + (stops ? (goal.sound == .speaker ? move : []) + [.disconnectScreen] : []) + move
     }
     let connects = now.screen == nil || !speakerFirst.isEmpty, isChosen = goal.chosen == .picture
     // Connected anew it shows everything: what else it should show comes at once.
     let chooses = connects ? goal.picture != .same : isChosen
     return speakerFirst + (connects ? [.connectScreen] : []) + (chooses ? [.chooseContent(goal.picture)] : [])
-        + (connects || !isChosen ? move : []) + (isChosen && goal.picture == .secondScreen ? [.moveWindow] : [])
+        + (connects || !isChosen ? move : []) + (goal.picture == .secondScreen && (connects || isChosen) ? [.moveWindow] : [])   // macOS took it back to the Mac
 }
 
 /// How to connect a device from what the outputs and Control Center's switch say; the two can disagree.
@@ -186,7 +190,10 @@ public func recovery(from failed: Step, to goal: Goal, now: Situation, before: S
     case .moveSoundToSpeaker:
         if before.place == .elsewhere, let old = before.current { return [.moveSoundTo(uid: old.uid, name: old.name)] }
         return now.screen != nil ? [.moveSoundToScreen] : []
-    case .moveSoundToScreen, .moveSoundTo, .disconnectScreen, .moveWindow: return []
+    case .disconnectScreen:   // the picture can't be stopped, but the sound can go where it is wanted
+        if case .output(let uid, let name) = goal.sound { return [.moveSoundTo(uid: uid, name: name)] }
+        return []
+    case .moveSoundToScreen, .moveSoundTo, .moveWindow: return []
     }
 }
 
@@ -200,10 +207,11 @@ public struct Line: Equatable {
 public func pictureLines(_ now: Situation, shows: Showing, front: String?, habit: SoundHabit) -> [Line] {
     guard now.choice.screen != nil else { return [] }
     let shown = now.screen == nil ? Showing.nothing : shows
-    func line(_ picture: Showing, _ title: String, isOn: Bool? = nil) -> Line { Line(title: title, goal: goal(picture: picture, now, habit: habit), isOn: isOn ?? (picture == shown)) }
+    // No tick for one app: macOS doesn't say whether the person picked one.
+    func line(_ picture: Showing, _ title: String, isOn: Bool? = nil) -> Line { Line(title: title, goal: goal(picture: picture, now, habit: habit), isOn: isOn ?? (picture == shown && picture != .oneApp)) }
     var lines = [line(.nothing, Texts.nothing), line(.same, Texts.sameAsMac)]
     if shown == .secondScreen {
-        lines.append(Line(title: Texts.secondScreen, goal: Goal(.secondScreen, now.sound, chosen: .sound), isOn: true))   // it is one: nothing to move
+        lines.append(Line(title: Texts.secondScreen, goal: Goal(.secondScreen, nil, chosen: .sound), isOn: true))   // it is one: nothing to do
         if let front { lines.append(line(.secondScreen, Texts.moveThere(front), isOn: false)) }
     } else {
         lines.append(line(.secondScreen, front.map(Texts.toSecondScreen) ?? Texts.secondScreen))

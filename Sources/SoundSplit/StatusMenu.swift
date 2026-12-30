@@ -16,12 +16,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var choices = 0   // the person's; a newer one ends a repair that is still waiting
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
-    private static let lidSeconds = 1.5          // for macOS to arrange its windows after the lid was closed
-    private var director: Director? { Settings.choice.map { Director(choice: $0, front: Self.front) } }
+    private static let lidSeconds = 1.5          // for macOS to arrange its windows after the lid was closed or opened
+    private var director: Director? { Settings.choice.map { Director(choice: $0) } }
     /// The app the person works in: a click on the menu bar icon doesn't change it.
     private static var front: NSRunningApplication? { NSWorkspace.shared.frontmostApplication.flatMap { $0.activationPolicy == .regular ? $0 : nil } }
 
-    private var shows: Showing { shown(keeper.shows, isSecondScreen: Settings.choice?.screen.flatMap(SecondScreen.bounds) != nil) }
 
     override init() {
         super.init()
@@ -30,8 +29,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         item.menu = menu
         checks = Timer.scheduledTimer(withTimeInterval: Self.checkSeconds, repeats: true) { [weak self] _ in self?.checkSpeaker() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.keeper.forget() }
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.lookAtScreens() }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.lookAtScreens() }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.screensChanged() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.screensChanged() }
         lookAtScreens()
         AudioOutputs.onChange(on: reader) { [weak self] in DispatchQueue.main.async { self?.refresh() } }
         refresh()
@@ -46,12 +45,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
     }
 
+    private func screensChanged() {
+        lookAtScreens()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2 * Self.lidSeconds) { [weak self] in self?.lookAtScreens() }   // windows arrive later
+    }
     private func lookAtScreens() {
-        guard let screen = Settings.choice?.screen else { return }
-        let screens = SecondScreen.all().count, isThere = SecondScreen.bounds(of: screen) != nil
-        if isThere, screens > 1 { SecondScreen.remember(on: screen) }
-        guard lid.see(screens: screens, isSecondScreen: isThere), Permission.isGiven else { return }
-        worker.asyncAfter(deadline: .now() + Self.lidSeconds) { _ = SecondScreen.bringForward(on: screen) }
+        guard let screen = Settings.choice?.screen, !SecondScreen.all().isEmpty else { return }
+        let isThere = SecondScreen.isThere(screen)
+        keeper.displays(isSecondScreen: isThere)
+        guard let app = lid.see(isSecondScreen: isThere, filledBy: SecondScreen.filledBy(on: screen), at: Date()), Permission.isGiven else { return }
+        worker.asyncAfter(deadline: .now() + Self.lidSeconds) { SecondScreen.bringForward(app, on: screen) }
     }
 
     // Keeping it connected. The rules are in Keeper; a dark picture is never made without asking.
@@ -97,10 +100,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         if let now = situation {
             if let note = working ? Texts.working : Texts.message(outcome) { add(menu, note, nil); menu.addItem(.separator()) }
-            let shows = shows
+            lookAtScreens()
+            let shows = keeper.shows
             if let screen = now.choice.screen {
                 menu.addItem(.sectionHeader(title: Texts.shows(screen)))
-                pictureLines(now, shows: shows, front: Self.front?.localizedName, habit: Settings.habit).forEach { add(menu, $0) }
+                let front = Self.front.flatMap { $0.processIdentifier == SecondScreen.filledBy(on: screen) ? nil : $0.localizedName }   // it is there already
+                pictureLines(now, shows: shows, front: front, habit: Settings.habit).forEach { add(menu, $0) }
             }
             menu.addItem(.sectionHeader(title: Texts.speakerLabel))
             soundLines(now, shows: shows).forEach { add(menu, $0) }
@@ -128,7 +133,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
     /// "asked": the person's own click. Else a repair: it never restarts AirPlay and opens no window by itself.
     private func start(_ goal: Goal, asked: Bool) {
-        guard !working, !settings.isRestarting, let director else { return }
+        guard !working, !settings.isRestarting, var director else { return }
+        let filling = director.choice.screen.flatMap(SecondScreen.filledBy)   // when the screen is connected anew, that goes back there
+        director.mover = goal.chosen == .picture ? Self.front : filling.flatMap { NSRunningApplication(processIdentifier: $0) }
         if asked { choices += 1 }
         keeper.starting(goal, from: situation ?? director.now)
         working = true; settings.connecting(true); showIcon()
@@ -136,7 +143,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             let before = director.now, result = asked ? director.runRepairing(goal) : director.run(goal), after = director.now
             DispatchQueue.main.async {
                 self.working = false; self.settings.connecting(false); self.outcome = result
-                if asked, result == .done, goal.chosen == .sound, let sound = goal.sound { Settings.habit = sound.habit }
+                if asked, result == .done, let habit = habit(after: goal) { Settings.habit = habit }
                 if result == .done { self.keeper.reached(goal, connectedScreen: after.screen != nil && after.screen?.id != before.screen?.id) }
                 guard asked else { if result == .stuck { self.offerRepair(goal, after) }; return self.refresh() }
                 self.refresh()

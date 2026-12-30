@@ -6,7 +6,7 @@ enum Option { static let status = "--status", look = "--look", devices = "--devi
 enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
 func show(_ now: Situation) {
-    let shows = shown(.same, isSecondScreen: now.choice.screen.flatMap(SecondScreen.bounds) != nil)   // one app: only the menu bar's copy knows
+    let shows = shown(.same, isSecondScreen: now.choice.screen.map(SecondScreen.isThere) ?? false)   // one app: only the menu bar's copy knows
     if let screen = now.choice.screen { print(Texts.shows(screen)); show(pictureLines(now, shows: shows, front: nil, habit: Settings.habit)) }
     print(Texts.speakerLabel); show(soundLines(now, shows: shows))
 }
@@ -31,8 +31,8 @@ case Option.permission: print(Permission.isGiven ? Texts.permissionGiven : Texts
 case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
 case Option.go where values.count == 2 || values.count == 3:   // the third: the app that goes to a second screen
     var director = chosen()
-    if values.count == 3 { director.front = NSWorkspace.shared.runningApplications.first { $0.localizedName == values[2] && $0.activationPolicy == .regular } }
-    let now = director.now, shows = shown(.same, isSecondScreen: now.choice.screen.flatMap(SecondScreen.bounds) != nil)
+    if values.count == 3 { director.mover = NSWorkspace.shared.runningApplications.first { $0.localizedName == values[2] && $0.activationPolicy == .regular } }
+    let now = director.now, shows = shown(.same, isSecondScreen: now.choice.screen.map(SecondScreen.isThere) ?? false)
     guard let goal = goal(Array(values.prefix(2)), now, shows: shows, habit: Settings.habit) else { fputs(usage + "\n", stderr); exit(ExitCode.usage) }
     let outcome = director.runRepairing(goal) { print($0) }
     print(Texts.message(outcome) ?? "done"); show(director.now); exit(outcome == .done ? ExitCode.done : ExitCode.failed)

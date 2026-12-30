@@ -8,7 +8,7 @@ private let emptyScreen = OSAllocatedUnfairLock<UInt32?>(initialState: nil)
 
 struct Director {
     let choice: Choice
-    var front: NSRunningApplication?              // whose window goes to a second screen
+    var mover: NSRunningApplication?              // whose window goes to a second screen, or back to it
     private static let connectSeconds = 30.0      // a TV took up to 12 s to come back (measured 2026-12-27)
     private static let dropSeconds = 5.0          // macOS drops the screen within 1 s of choosing another device
     private static let leaveSeconds = 4.0         // a stopped screen's output is gone within 1 s, or stays (measured 2026-12-30)
@@ -26,34 +26,46 @@ struct Director {
 
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
     func runRepairing(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
-        let first = run(goal, log: log)
+        let window = windowToMove(goal), first = run(goal, window, log: log)
         guard first == .stuck else { return first }
+        if let screen = choice.screen, now.screen != nil, SecondScreen.isThere(screen) == nil { return .needsLid(screen) }
         log("restarting AirPlay")
         guard AirPlayReset.restart() == .restarted else { return first }
         Thread.sleep(forTimeInterval: Self.restartSeconds)
-        let second = run(goal, log: log)
+        let second = run(goal, window, log: log)
         return second == .stuck ? .stillStuck : second
     }
-    func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
+    func run(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome { run(goal, windowToMove(goal), log: log) }
+    /// Looked up before the first step: later macOS's own windows are in front, or the screen is gone.
+    private func windowToMove(_ goal: Goal) -> FrontWindow? {
+        goal.picture == .secondScreen ? mover.flatMap { FrontWindow(of: $0, inFullScreen: goal.chosen == .sound) } : nil
+    }
+    private func run(_ goal: Goal, _ window: FrontWindow?, log: (String) -> Void) -> Outcome {
         let before = now, plan = steps(to: goal, from: before)
         let usesControlCenter = plan.contains(where: \.needsControlCenter)
         if usesControlCenter, !Permission.isGiven { return .needsPermission }
+        if let screen = choice.screen, needsLid(plan, from: before, isOnlyScreen: SecondScreen.isThere(screen) == nil) { return .needsLid(screen) }
+        if let mover, window == nil, goal.chosen == .picture, plan.contains(.moveWindow) { return .noWindow(mover.localizedName ?? "") }
         var personPicks = false   // macOS's picker is open; it looks like an open Control Center
+        var follows = false       // the sound is on its way to a screen that has just connected
         defer { if usesControlCenter { if !personPicks { ControlCenter.close() }; AirPlayMessages.close(about: choice) } }
-        let window = plan.contains(.moveWindow) ? front.flatMap(FrontWindow.init) : nil   // before macOS's own windows open
         for step in plan {
             log("\(step)")
             if step == .moveWindow {
-                guard front != nil, let screen = choice.screen else { continue }
-                guard let window, let place = SecondScreen.bounds(of: screen), window.move(to: place) else { return .windowNotMoved(screen) }
-                SecondScreen.remember(on: screen)
+                guard let window, let screen = choice.screen else { continue }
+                guard let place = SecondScreen.bounds(of: screen), window.move(to: place) else { return .windowNotMoved(screen) }
                 continue
+            }
+            if follows, !step.needsControlCenter {   // what the screen shows comes first: until then it is everything
+                _ = wait(Self.followSeconds) { now.place == .screen }
+                Thread.sleep(forTimeInterval: Self.settleSeconds); follows = false
             }
             let outcome = perform(step)
             guard outcome == .done else {
                 for repair in recovery(from: step, to: goal, now: now, before: before) { log("putting back: \(repair)"); _ = perform(repair) }
                 return outcome
             }
+            if step == .connectScreen { follows = true }
             if step == .chooseContent(.oneApp) { personPicks = true }
         }
         return .done
@@ -83,9 +95,7 @@ struct Director {
             return outcome
         case .connectScreen:
             guard let screen = choice.screen else { return .notFound(Texts.noScreen) }
-            let outcome = connect(.screenMirroring(device: screen), screen) { now.screen != nil }
-            if outcome == .done { _ = wait(Self.followSeconds) { now.place == .screen }; Thread.sleep(forTimeInterval: Self.settleSeconds) }
-            return outcome
+            return connect(.screenMirroring(device: screen), screen) { now.screen != nil }
         case .moveSoundToSpeaker: return move(to: { now.speaker }, choice.speaker)
         case .moveSoundToScreen: return move(to: { now.screen }, choice.screen ?? Texts.noScreen)
         case .moveSoundTo(let uid, let name):
@@ -96,12 +106,12 @@ struct Director {
         case .disconnectScreen: return disconnectScreen()
         case .chooseContent(let picture):
             guard let screen = choice.screen else { return .notFound(Texts.noScreen) }
-            if picture == .secondScreen, SecondScreen.bounds(of: screen) != nil { return .done }
+            if picture == .secondScreen, SecondScreen.isThere(screen) == true { return .done }
             let before = SecondScreen.all()
             guard ControlCenter.choose(picture, on: screen) else { return .noContentChoice(screen) }
-            if picture == .same { return wait(Self.extendSeconds) { SecondScreen.bounds(of: screen) == nil } ? .done : .noContentChoice(screen) }
+            if picture == .same { return wait(Self.extendSeconds) { SecondScreen.isThere(screen) != true } ? .done : .noContentChoice(screen) }
             guard picture == .secondScreen else { return .done }
-            return wait(Self.extendSeconds) { SecondScreen.found(after: before) || SecondScreen.bounds(of: screen) != nil } ? .done : .noContentChoice(screen)
+            return wait(Self.extendSeconds) { SecondScreen.found(after: before) || SecondScreen.isThere(screen) != false } ? .done : .noContentChoice(screen)
         case .moveWindow: return .done   // see run: it needs the window from before
         }
     }

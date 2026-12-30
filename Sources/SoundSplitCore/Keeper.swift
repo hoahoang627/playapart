@@ -34,6 +34,12 @@ public struct Keeper {
     /// The Mac goes to sleep, or the person switched this off: what drops from here on is no accident.
     public mutating func forget() { wanted = nil; isOurs = false; hadScreen = false; screenCame = nil }
 
+    /// What the Mac's displays say, at every change of them; see "shown". A second screen made by hand is the person's too.
+    public mutating func displays(isSecondScreen: Bool?) {
+        shows = shown(shows, isSecondScreen: isSecondScreen)
+        if shows != .same { isOurs = false }
+    }
+
     /// SoundSplit's own steps have just reached this, for the person or for a repair.
     /// "connectedScreen": these steps connected it. Else it may show something the person chose in Control Center.
     public mutating func reached(_ goal: Goal, connectedScreen: Bool) {

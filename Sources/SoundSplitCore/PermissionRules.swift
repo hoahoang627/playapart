@@ -49,6 +49,6 @@ public func reaction(to outcome: Outcome) -> Reaction {
     switch outcome {
     case .done: return .nothing
     case .needsPermission: return .askForPermission
-    case .notFound, .notConnected, .notStopped, .noContentChoice, .windowNotMoved, .stuck, .stillStuck, .lost: return .showMessage
+    case .notFound, .notConnected, .notStopped, .noContentChoice, .windowNotMoved, .noWindow, .needsLid, .stuck, .stillStuck, .lost: return .showMessage
     }
 }

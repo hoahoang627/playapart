@@ -120,6 +120,18 @@ final class KeeperTests: XCTestCase {
         XCTAssertEqual(keeper.shows, .secondScreen)
         XCTAssertEqual(see(noScreen, after: 900), .nothing)
     }
+    func testASecondScreenMadeByHandIsNotBroughtBackAsAMirror() {   // SoundSplit had connected the picture itself
+        keeper.displays(isSecondScreen: true)
+        XCTAssertEqual(keeper.shows, .secondScreen)
+        keeper.displays(isSecondScreen: false)   // the display goes a moment before the sound output
+        XCTAssertEqual(see(noScreen, after: 900), .nothing)
+    }
+    func testAClosedLidChangesNothingThatIsKnown() {
+        keeper.displays(isSecondScreen: nil)
+        XCTAssertEqual(keeper.shows, .same); XCTAssertEqual(see(noScreen, after: 900), .reconnectScreen(.soundOnSpeaker))
+        keeper.starting(.show(.secondScreen), from: noScreen); keeper.reached(.show(.secondScreen)); keeper.displays(isSecondScreen: nil)
+        XCTAssertEqual(keeper.shows, .secondScreen)
+    }
     func testABlinkDoesNotForgetTheOneApp() {
         keeper.starting(.show(.oneApp), from: noScreen); keeper.reached(.show(.oneApp)); _ = see(split, after: 60)
         _ = see(noScreen, after: 61); _ = see(split, after: 62)
