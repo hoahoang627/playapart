@@ -1,6 +1,6 @@
 # SoundSplit for AirPlay: user guide
 
-SoundSplit keeps your Mac's picture on an AirPlay TV and plays its sound on another AirPlay device. It can also send only the sound, without a TV.
+SoundSplit keeps your Mac's picture on an AirPlay TV and plays its sound on any phone or speaker with AirPlay. It can also send only the sound, without a TV.
 
 - [What you need](#what-you-need)
 - [Install](#install)
@@ -8,6 +8,7 @@ SoundSplit keeps your Mac's picture on an AirPlay TV and plays its sound on anot
 - [Allow it to connect devices, once](#allow-it-to-connect-devices-once)
 - [Every day](#every-day)
 - [One app on the TV](#one-app-on-the-tv)
+- [Slides on the TV, notes on the Mac](#slides-on-the-tv-notes-on-the-mac)
 - [Only sound, without a TV](#only-sound-without-a-tv)
 - [It keeps them connected](#it-keeps-them-connected)
 - [Start with the Mac](#start-with-the-mac)
@@ -111,6 +112,20 @@ The TV is the Mac's only screen then, and macOS puts your usual desktop on it, i
 
 - **Keep the Mac plugged in.** With the lid closed, macOS needs the power adapter to stay awake.
 - **Open the lid before you disconnect the TV.** Without the TV the Mac has no screen then, and it falls asleep. For the same reason SoundSplit asks you to open the lid when it would have to disconnect the TV for a moment.
+
+## Slides on the TV, notes on the Mac
+
+For a meeting in a room whose TV supports AirPlay:
+
+1. Open the presentation, so that PowerPoint is in front.
+2. Click the icon and choose **Only Microsoft PowerPoint**.
+3. Start the slide show as usual.
+
+The slides fill the TV. PowerPoint's presenter view, with your notes, the timer and the next slide, opens on the Mac. If they are the wrong way round, click **Swap Displays** at the top of the presenter view.
+
+The sound of a video in the slides plays on the speaker you chose. This was tried with PowerPoint; other apps for slides may behave differently.
+
+In a new room, choose its TV and its speaker in SoundSplit's Settings first. The Mac has to be on the same network, and the TV may ask for a code the first time.
 
 ## Only sound, without a TV
 

@@ -1,10 +1,10 @@
 # SoundSplit for AirPlay
 
-**Film on your TV, sound on your phone or speaker, and your Mac stays free.**
+**Film or slides on your TV, sound on any phone or speaker with AirPlay, and your Mac stays free.**
 
 [![test](https://github.com/hoahoang627/soundsplit/actions/workflows/test.yml/badge.svg)](https://github.com/hoahoang627/soundsplit/actions/workflows/test.yml)
 
-SoundSplit is a small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on a speaker, a stereo or a phone.
+SoundSplit is a small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on any phone or speaker with AirPlay; or slides on the meeting room's TV and your notes on the Mac.
 
 macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also put just one app on the TV in full screen while the Mac stays free, also with the lid closed, or send only the sound, without a TV.
 
@@ -85,7 +85,7 @@ Started from Terminal, these use Terminal's permission, not SoundSplit's own. Th
 ./test-permission.sh
 ```
 
-Tried with real devices: moving the sound both ways, reconnecting the TV, the TV as a second screen, and restarting a stuck AirPlay. Tried with [UxPlay](https://github.com/FDH2/UxPlay) as the TV: only sound, and one app. It is a handy stand-in: `uxplay -n TestTV -vs fakesink -as 0` accepts a picture without showing it. Not yet tried: the admin helper, and a dropped picture that comes back by itself.
+Tried with real devices: moving the sound both ways, reconnecting the TV, the TV as a second screen, a PowerPoint slide show with the notes on the Mac, and restarting a stuck AirPlay. Tried with [UxPlay](https://github.com/FDH2/UxPlay) as the TV: only sound, and one app. It is a handy stand-in: `uxplay -n TestTV -vs fakesink -as 0` accepts a picture without showing it. Not yet tried: the admin helper, and a dropped picture that comes back by itself.
 
 ## Contribute
 
