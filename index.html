@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoundSplit for AirPlay: picture on your TV, sound on any phone or speaker (Mac)</title>
+<meta name="description" content="Free Mac app: AirPlay a film or your slides to the TV and the sound to any phone or speaker with AirPlay, while your Mac stays free for notes and work.">
+<link rel="canonical" href="https://hoahoang627.github.io/soundsplit/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SoundSplit for AirPlay">
+<meta property="og:description" content="Film or slides on your TV, sound on any phone or speaker with AirPlay, and your Mac stays free.">
+<meta property="og:url" content="https://hoahoang627.github.io/soundsplit/">
+<meta property="og:image" content="https://hoahoang627.github.io/soundsplit/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SoundSplit for AirPlay","alternateName":"SoundSplit","operatingSystem":"macOS 14 or later","applicationCategory":"MultimediaApplication","description":"Mac menu bar app that keeps the picture on an AirPlay TV and sends the sound to another AirPlay device.","url":"https://hoahoang627.github.io/soundsplit/","downloadUrl":"https://github.com/hoahoang627/soundsplit/releases/latest","softwareHelp":"https://github.com/hoahoang627/soundsplit/blob/main/docs/guide.md","license":"https://www.gnu.org/licenses/gpl-3.0.html","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<style>
+:root { --paper:#f4f1ea; --ink:#1d2430; --soft:#5b6473; --line:#d8d2c4; --card:#fffdf8; --picture:#b4521e; --sound:#1f6f78; --button:#1d2430; --button-ink:#fffdf8; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --paper:#141820; --ink:#ece8de; --soft:#a3abb8; --line:#2e3542; --card:#1c222d; --picture:#f09a63; --sound:#6cc4cd; --button:#ece8de; --button-ink:#141820; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:1.0625rem/1.6 -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+main, footer { max-width:62rem; margin:0 auto; padding:0 1.25rem; }
+a { color:inherit; text-underline-offset:.2em; }
+a:focus-visible, summary:focus-visible { outline:3px solid var(--sound); outline-offset:3px; border-radius:4px; }
+h1, h2 { font-family:"New York", ui-serif, Georgia, serif; font-weight:600; line-height:1.12; text-wrap:balance; }
+h1 { font-size:clamp(2.2rem, 6vw, 3.9rem); letter-spacing:-.015em; margin:.2em 0 .35em; max-width:17ch; }
+h2 { font-size:clamp(1.5rem, 3.4vw, 2.05rem); margin:0 0 .6em; }
+h3 { font-size:1.0625rem; margin:0 0 .25em; }
+p { margin:0 0 1em; max-width:62ch; }
+section { padding:3.25rem 0; border-top:1px solid var(--line); }
+.name { padding-top:2.25rem; margin:0; font-weight:600; }
+.lead { font-size:1.2rem; color:var(--soft); max-width:46ch; }
+.picture { color:var(--picture); } .sound { color:var(--sound); }
+.get { display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; align-items:center; margin:1.5rem 0 .75rem; }
+.button { background:var(--button); color:var(--button-ink); text-decoration:none; font-weight:600; padding:.8rem 1.35rem; border-radius:.6rem; }
+.small { font-size:.94rem; color:var(--soft); }
+.scene { width:100%; height:auto; display:block; margin:1.75rem 0 2.75rem; }
+.two { display:grid; gap:2.25rem 3.5rem; grid-template-columns:repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); align-items:start; }
+.three { display:grid; gap:1.75rem 2.5rem; grid-template-columns:repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); } .three p { color:var(--soft); margin:0; }
+.menu { background:var(--card); border:1px solid var(--line); border-radius:.8rem; padding:.7rem 0; box-shadow:0 18px 40px -22px rgb(0 0 0 / .45); font-size:.98rem; max-width:24rem; }
+.menu p { margin:0; padding:.24rem 1rem .24rem 2.3rem; position:relative; max-width:none; }
+.menu .head { color:var(--soft); font-weight:600; font-size:.86rem; padding-top:.5rem; }
+.menu .on::before { content:"✓"; position:absolute; left:1rem; }
+.menu .first.on::before { color:var(--picture); } .menu .second.on::before { color:var(--sound); }
+dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 1.15rem; color:var(--soft); max-width:52ch; }
+ol { margin:0; padding-left:1.3rem; } ol li { margin-bottom:.7rem; max-width:58ch; }
+details { border-top:1px solid var(--line); padding:.95rem 0; } details:last-of-type { border-bottom:1px solid var(--line); }
+summary { font-weight:600; cursor:pointer; } details p { margin:.6rem 0 0; color:var(--soft); }
+footer { padding-top:2rem; padding-bottom:3rem; color:var(--soft); font-size:.94rem; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+<p class="name">SoundSplit for AirPlay</p>
+<h1>The <span class="picture">picture</span> on your TV, the <span class="sound">sound</span> where you want it</h1>
+<p class="lead">A free Mac app for film evenings and meetings. It sends the picture to your TV and the sound to any phone or speaker with AirPlay, and your Mac stays free.</p>
+<div class="get"><a class="button" href="https://github.com/hoahoang627/soundsplit/releases/latest">Download for Mac</a><a href="https://github.com/hoahoang627/soundsplit/blob/main/docs/guide.md">Read the guide</a></div>
+<p class="small">Free and open source. macOS 14 or later; made and tried on macOS 27.3.</p>
+<p class="small" id="soon">The menu shown here, one app on the TV and the closed lid come with version 1.1.0, which is out shortly.</p>
+
+<svg class="scene" viewBox="0 0 960 330" role="img" aria-labelledby="scene-title"><title id="scene-title">A Mac sends the picture to a TV and the sound to a phone or a speaker, while a text stays open on the Mac</title>
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<rect x="372" y="150" width="216" height="134" rx="10"/><path d="M340 300h280l-16-16H356z"/><path d="M400 184h112M400 206h152M400 228h134M400 250h84" stroke-width="4" opacity=".45"/>
+<rect x="40" y="58" width="256" height="152" rx="8"/><path d="M118 232h100M168 210v22"/>
+<rect x="722" y="78" width="78" height="160" rx="13"/><path d="M750 91h22" opacity=".6"/><rect x="826" y="98" width="86" height="140" rx="11"/><circle cx="869" cy="131" r="12"/><circle cx="869" cy="189" r="28"/></g>
+<path d="M53 71h230v126H53z" fill="var(--picture)" opacity=".16"/><path d="M53 176c40-34 64-44 92-22 26-40 62-44 138 8v35H53z" fill="var(--picture)" opacity=".55"/><circle cx="226" cy="106" r="17" fill="var(--picture)"/>
+<path d="M368 176C340 150 330 138 306 134" fill="none" stroke="var(--picture)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11"/>
+<path d="M592 176c44-28 80-32 118-26" fill="none" stroke="var(--sound)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11"/>
+<g fill="none" stroke="var(--sound)" stroke-width="5" stroke-linecap="round"><path d="M739 146v24M750 132v52M761 142v32M772 126v64M783 148v20"/><circle cx="869" cy="189" r="11"/><path d="M926 142c10 16 10 36 0 52M941 128c17 24 17 56 0 80" opacity=".7"/></g>
+<g font-family="-apple-system, sans-serif" font-size="28" font-weight="600" text-anchor="middle"><text x="168" y="284" fill="var(--picture)">Picture</text><text x="480" y="126" fill="currentColor">Your Mac stays free</text><text x="818" y="284" fill="var(--sound)">Sound</text></g>
+</svg>
+
+<section>
+<h2>At home and at work</h2>
+<div class="three">
+<div><h3>A film</h3><p>It plays on the TV in full screen. Its sound comes from your AirPlay speaker, or from a phone with headphones while the others sleep. You go on using the Mac.</p></div>
+<div><h3>A presentation</h3><p>Start the slide show, and the slides are on the TV while your notes, the timer and the next slide stay on the Mac. The sound of a video in it plays on the phone or speaker you chose.</p></div>
+<div><h3>Only music</h3><p>Choose a speaker and leave the TV off. The picture and the sound are two separate choices.</p></div>
+</div>
+</section>
+
+<section>
+<h2>Why macOS makes this hard</h2>
+<p>When a Mac mirrors its screen to a TV over AirPlay, the sound goes to the TV too. Choose another AirPlay speaker in Control Center, and the TV can disconnect: the picture is gone.</p>
+<p>SoundSplit connects the two in the order that works, and afterwards moves only the sound. The picture stays where it is.</p>
+</section>
+
+<section class="two">
+<div>
+<h2>Two short lists in the menu bar</h2>
+<dl>
+<dt>What the TV shows</dt><dd>The whole Mac screen, or only the app you are using: it goes to the TV in full screen, and the Mac's own screen is free.</dd>
+<dt>Where the sound plays</dt><dd>Any phone or speaker with AirPlay, the TV, headphones, or the Mac's own speakers. The picture doesn't move when you change it.</dd>
+<dt>With the lid closed</dt><dd>macOS puts your desktop on the TV, in front of the app that was there. SoundSplit brings the app back. Keep the Mac plugged in.</dd>
+</dl>
+</div>
+<div class="menu" role="img" aria-label="The menu. Show on Living Room TV: Only Safari. Play sound on: Living Room Speaker.">
+<p class="head">Show on Living Room TV</p><p>Nothing</p><p>Whole Mac screen</p><p class="first on">Only Safari</p>
+<p class="head">Play sound on</p><p class="second on">Living Room Speaker</p><p>Living Room TV</p><p>MacBook Speakers</p>
+</div>
+</section>
+
+<section>
+<h2>Set it up</h2>
+<ol>
+<li><strong>Download it</strong> from the <a href="https://github.com/hoahoang627/soundsplit/releases/latest">latest release</a> and move it to Applications. The app is signed and checked by Apple.</li>
+<li><strong>Choose your speaker and your TV</strong> in the window that opens. Any TV and speaker with AirPlay can be chosen.</li>
+<li><strong>Allow it to connect them.</strong> macOS needs your permission for that once; the <a href="https://github.com/hoahoang627/soundsplit/blob/main/docs/guide.md#allow-it-to-connect-devices-once">guide</a> shows where, and what it means.</li>
+</ol>
+</section>
+
+<section>
+<h2>Questions</h2>
+<details open><summary>Can a Mac AirPlay video to the TV and audio to a different speaker?</summary><p>Yes. macOS can keep both connections, but only when they are made in the right order. SoundSplit does that with one click.</p></details>
+<details><summary>Why does my TV disconnect when I change the sound output?</summary><p>Control Center can treat a new AirPlay speaker as a replacement for the TV and end the mirroring. SoundSplit connects the speaker first and the TV second, then moves the sound.</p></details>
+<details><summary>Can I use my Mac while the film plays on the TV?</summary><p>Yes. Go to the film's window and choose Only and the app's name in SoundSplit's menu. The film goes to the TV in full screen, and the Mac's screen is free.</p></details>
+<details><summary>Can I show PowerPoint slides on the TV and keep my notes on the Mac?</summary><p>Yes. With PowerPoint in front, choose Only Microsoft PowerPoint in SoundSplit's menu, then start the slide show. The slides fill the TV, and PowerPoint's presenter view opens on the Mac.</p></details>
+<details><summary>Can my phone be the speaker?</summary><p>Yes, if it can receive AirPlay. An Android phone does with a receiver app; that is how SoundSplit was first used, with headphones plugged into the phone.</p></details>
+<details><summary>Is the sound in time with the picture?</summary><p>That depends on the two devices: sound and picture travel separately, and SoundSplit doesn't correct a difference. Some receiver apps have a setting for it.</p></details>
+<details><summary>Which TVs and speakers work?</summary><p>Those your Mac shows under Control Center › Screen Mirroring and Sound. It has been tried with one smart TV and one Android phone so far; <a href="https://github.com/hoahoang627/soundsplit/issues">tell us</a> how yours does.</p></details>
+<details><summary>Is it free? What does it send about me?</summary><p>It is free, and its <a href="https://github.com/hoahoang627/soundsplit">source code</a> is open (GPL 3). It collects nothing, sends nothing out of your home, and has no account.</p></details>
+</section>
+</main>
+<footer><p>SoundSplit is an independent project. AirPlay, HomePod, Mac and macOS are trademarks of Apple Inc.</p></footer>
+</body>
+</html>
