@@ -163,8 +163,8 @@ public func steps(to goal: Goal, from now: Situation) -> [Step] {
         return speakerFirst + (stops ? (goal.sound == .speaker ? move : []) + [.disconnectScreen] : []) + move
     }
     let connects = now.screen == nil || !speakerFirst.isEmpty, isChosen = goal.chosen == .picture
-    // Connected anew it shows everything: what else it should show comes at once.
-    let chooses = connects ? goal.picture != .same : isChosen
+    // Connected anew it shows what macOS remembers, everything or a second screen: what it should show comes at once.
+    let chooses = connects || isChosen
     return speakerFirst + (connects ? [.connectScreen] : []) + (chooses ? [.chooseContent(goal.picture)] : [])
         + (connects || !isChosen ? move : []) + (goal.picture == .secondScreen && (connects || isChosen) ? [.moveWindow] : [])   // macOS took it back to the Mac
 }

@@ -52,13 +52,13 @@ final class StepsTests: XCTestCase {
         XCTAssertEqual(steps(to: .soundOnScreen, from: situation([speakers, phone, tv])), [.moveSoundToScreen])
     }
     func testTheReceiverIsChosenBeforeTheTVAndTheSoundMovesLast() {
-        let all: [Step] = [.chooseSpeaker, .connectScreen, .moveSoundToSpeaker]
+        let all: [Step] = [.chooseSpeaker, .connectScreen, .chooseContent(.same), .moveSoundToSpeaker]
         XCTAssertEqual(steps(to: .soundOnSpeaker, from: situation([speakers, tv])), all)
         XCTAssertEqual(steps(to: .soundOnSpeaker, from: situation([speakers])), all)
     }
     func testAMissingTVIsConnected() {
-        XCTAssertEqual(steps(to: .soundOnSpeaker, from: situation([speakers, phone])), [.connectScreen, .moveSoundToSpeaker])
-        XCTAssertEqual(steps(to: .soundOnScreen, from: situation([speakers, phone])), [.connectScreen, .moveSoundToScreen])
+        XCTAssertEqual(steps(to: .soundOnSpeaker, from: situation([speakers, phone])), [.connectScreen, .chooseContent(.same), .moveSoundToSpeaker])
+        XCTAssertEqual(steps(to: .soundOnScreen, from: situation([speakers, phone])), [.connectScreen, .chooseContent(.same), .moveSoundToScreen])
     }
     func testOnlyMovingTheSoundNeedsNoPermission() {
         XCTAssertTrue([Step.chooseSpeaker, .connectScreen].allSatisfy(\.needsControlCenter))
@@ -136,7 +136,7 @@ final class OneAppTests: XCTestCase {
             XCTAssertEqual(recovery(from: .chooseContent(picture), to: goal, now: anew, before: now), [.disconnectScreen], "nothing was chosen: nothing is shown")
             XCTAssertEqual(recovery(from: .chooseContent(picture), to: goal, now: now, before: now), [])
         }
-        XCTAssertEqual(steps(to: goal(sound: .speaker, now, shows: .same), from: now), [.chooseSpeaker, .connectScreen, .moveSoundToSpeaker])
+        XCTAssertEqual(steps(to: goal(sound: .speaker, now, shows: .same), from: now), [.chooseSpeaker, .connectScreen, .chooseContent(.same), .moveSoundToSpeaker])
     }
     func testASecondScreenGetsTheFrontWindowLast() {
         XCTAssertEqual(steps(to: .show(.secondScreen), from: situation([speakers, phone, tv], current: phone)), [.chooseContent(.secondScreen), .moveWindow])
@@ -144,7 +144,7 @@ final class OneAppTests: XCTestCase {
     }
     func testBackToTheWholeScreen() {
         XCTAssertEqual(steps(to: .show(.same), from: situation([speakers, phone, tv], current: phone)), [.chooseContent(.same)])
-        XCTAssertEqual(steps(to: .show(.same), from: situation([speakers, phone], current: phone)), [.connectScreen, .moveSoundToSpeaker], "connected anew it shows everything")
+        XCTAssertEqual(steps(to: .show(.same), from: situation([speakers, phone], current: phone)), [.connectScreen, .chooseContent(.same), .moveSoundToSpeaker], "macOS may remember it as a second screen")
     }
     func testWhatNeedsControlCenter() {
         XCTAssertTrue([Step.chooseContent(.oneApp), .chooseContent(.secondScreen), .chooseContent(.same)].allSatisfy(\.needsControlCenter)); XCTAssertFalse(Step.moveWindow.needsControlCenter)
@@ -152,7 +152,7 @@ final class OneAppTests: XCTestCase {
     func testAnEmptyConnectionIsNoPicture() {   // left behind when the picture stopped
         let now = Situation(outputs: [speakers, phone, tv], currentID: phone.id, choice: choice, emptyScreen: tv.id)
         XCTAssertNil(now.screen)
-        XCTAssertEqual(steps(to: .soundOnSpeaker, from: now), [.connectScreen, .moveSoundToSpeaker])
+        XCTAssertEqual(steps(to: .soundOnSpeaker, from: now), [.connectScreen, .chooseContent(.same), .moveSoundToSpeaker])
     }
     func testWordsOfAllLanguages() {
         let table: [String: Any] = ["en": ["Go": "Go", "Stay": "Stay"], "sv": ["Go": "Gå"], "note": "not a language"]
@@ -422,7 +422,7 @@ final class MenuTests: XCTestCase {
     }
     func testOneClickFromNothingBringsPictureAndSpeaker() {   // what most people want when they come home
         let now = situation([speakers], current: speakers), line = pictures(now).first { $0.goal.picture == .same }!
-        XCTAssertEqual(steps(to: line.goal, from: now), [.chooseSpeaker, .connectScreen, .moveSoundToSpeaker])
+        XCTAssertEqual(steps(to: line.goal, from: now), [.chooseSpeaker, .connectScreen, .chooseContent(.same), .moveSoundToSpeaker])
         XCTAssertEqual(goal(picture: .same, now, habit: .screen).sound, .screen)
         XCTAssertEqual(goal(picture: .same, now, habit: .other).sound, .output(uid: speakers.uid, name: speakers.name))
     }
@@ -479,6 +479,19 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(said([Target.sound, headphones.name], now)?.sound, .output(uid: headphones.uid, name: headphones.name))
         XCTAssertEqual(said([Target.sound, choice.speaker], situation([speakers, tv]))?.sound, .speaker, "also with a remark behind its name")
         for words in [[], [Target.tv], ["elsewhere", "same"], [Target.tv, "elsewhere"], [Target.sound, "Nowhere"]] { XCTAssertNil(said(words, now), "\(words)") }
+    }
+}
+
+/// macOS remembers that a TV was a second screen and connects it like that again (macOS 27.3.1, 2026-12-30): an empty desktop.
+final class RememberedScreenTests: XCTestCase {
+    func testTheWholeDesktopIsChosenWheneverTheTVConnects() {
+        for outputs in [[speakers], [speakers, phone], [speakers, tv]] {   // nothing there; only the speaker; the TV drops when the speaker connects
+            for goal in [Goal.show(.same), Goal(.same, .speaker, chosen: .sound)] {
+                let plan = steps(to: goal, from: situation(outputs)), connected = plan.firstIndex(of: .connectScreen), chosen = plan.firstIndex(of: .chooseContent(.same))
+                guard outputs != [speakers, tv] || plan.contains(.connectScreen) else { continue }
+                XCTAssertNotNil(chosen, "\(plan)"); XCTAssertLessThan(connected ?? .max, chosen ?? .min, "\(plan)")
+            }
+        }
     }
 }
 

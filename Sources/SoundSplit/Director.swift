@@ -61,7 +61,7 @@ struct Director {
                 _ = wait(Self.followSeconds) { now.place == .screen }
                 Thread.sleep(forTimeInterval: Self.settleSeconds); follows = false
             }
-            let outcome = perform(step, screens)
+            let outcome = step == .chooseContent(.same) && follows ? wholeDesktop(screens) : perform(step, screens)
             guard outcome == .done else {
                 for repair in recovery(from: step, to: goal, now: now, before: before) { log("putting back: \(repair)"); _ = perform(repair, screens) }
                 return outcome
@@ -115,6 +115,13 @@ struct Director {
             return wait(Self.extendSeconds) { SecondScreen.found(after: screens) || SecondScreen.isThere(screen) != false } ? .done : .noContentChoice(screen)
         case .moveWindow: return .done   // see run: it needs the window from before
         }
+    }
+    /// Just after the screen connected: it shows everything already, unless macOS remembered it as a second screen.
+    private func wholeDesktop(_ screens: Set<CGDirectDisplayID>) -> Outcome {
+        guard let screen = choice.screen else { return .done }
+        _ = wait(Self.followSeconds) { SecondScreen.found(after: screens) }
+        Thread.sleep(forTimeInterval: Self.settleSeconds)
+        return SecondScreen.isThere(screen) == true ? perform(.chooseContent(.same), screens) : .done
     }
     private func disconnectScreen() -> Outcome {
         guard let screen = choice.screen else { return .done }
