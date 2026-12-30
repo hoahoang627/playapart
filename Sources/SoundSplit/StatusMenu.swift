@@ -103,11 +103,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             lookAtScreens()
             let shows = keeper.shows
             if let screen = now.choice.screen {
-                menu.addItem(.sectionHeader(title: Texts.shows(screen)))
-                let front = Self.front.flatMap { $0.processIdentifier == SecondScreen.filledBy(on: screen) ? nil : $0.localizedName }   // it is there already
-                pictureLines(now, shows: shows, front: front, habit: Settings.habit).forEach { add(menu, $0) }
+                menu.addItem(.sectionHeader(title: Texts.showOn(screen)))
+                let there = SecondScreen.filledBy(on: screen).flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
+                pictureLines(now, shows: shows, front: Self.front?.localizedName, there: there, habit: Settings.habit).forEach { add(menu, $0) }
             }
-            menu.addItem(.sectionHeader(title: Texts.speakerLabel))
+            menu.addItem(.sectionHeader(title: Texts.playOn))
             soundLines(now, shows: shows).forEach { add(menu, $0) }
         } else {
             add(menu, Texts.chooseBoth, nil)

@@ -6,7 +6,7 @@
 
 SoundSplit is a small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on a speaker, a stereo or a phone.
 
-macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also use the TV as a second screen for a film while the Mac stays free, also with the lid closed, show just one app there, or send only the sound, without a TV.
+macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also put just one app on the TV in full screen while the Mac stays free, also with the lid closed, or send only the sound, without a TV.
 
 ## What it works with
 

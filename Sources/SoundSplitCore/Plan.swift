@@ -205,20 +205,18 @@ public struct Line: Equatable {
     public let goal: Goal
     public let isOn: Bool   // this is how it is now
 }
-/// What the screen shows; none without a TV. "front": the app that would go to a second screen.
-public func pictureLines(_ now: Situation, shows: Showing, front: String?, habit: SoundHabit) -> [Line] {
+/// What the screen shows; none without a TV. "front": the app that the person works in; "there": the one that fills a second
+/// screen now. That one app is mirrored isn't offered (a window in full screen or behind another one leaves the TV empty),
+/// and has no tick: macOS doesn't say it.
+public func pictureLines(_ now: Situation, shows: Showing, front: String?, there: String?, habit: SoundHabit) -> [Line] {
     guard now.choice.screen != nil else { return [] }
     let shown = now.screen == nil ? Showing.nothing : shows
-    // No tick for one app: macOS doesn't say whether the person picked one.
-    func line(_ picture: Showing, _ title: String, isOn: Bool? = nil) -> Line { Line(title: title, goal: goal(picture: picture, now, habit: habit), isOn: isOn ?? (picture == shown && picture != .oneApp)) }
-    var lines = [line(.nothing, Texts.nothing), line(.same, Texts.sameAsMac)]
-    if shown == .secondScreen {
-        lines.append(Line(title: Texts.secondScreen, goal: Goal(.secondScreen, nil, chosen: .sound), isOn: true))   // it is one: nothing to do
-        if let front { lines.append(line(.secondScreen, Texts.moveThere(front), isOn: false)) }
-    } else {
-        lines.append(line(.secondScreen, front.map(Texts.toSecondScreen) ?? Texts.secondScreen))
-    }
-    return lines + [line(.oneApp, Texts.oneApp)]
+    func line(_ picture: Showing, _ title: String) -> Line { Line(title: title, goal: goal(picture: picture, now, habit: habit), isOn: picture == shown) }
+    let lines = [line(.nothing, Texts.nothing), line(.same, Texts.wholeScreen)]
+    guard shown == .secondScreen else { return lines + [line(.secondScreen, front.map(Texts.only) ?? Texts.secondScreen)] }
+    let isNow = Line(title: there.map(Texts.only) ?? Texts.secondScreen, goal: Goal(.secondScreen, nil, chosen: .sound), isOn: true)   // nothing to do
+    guard let front, front != there else { return lines + [isNow] }
+    return lines + [isNow, Line(title: Texts.only(front), goal: goal(picture: .secondScreen, now, habit: habit), isOn: false)]
 }
 /// Where the sound goes: the speaker, also while it isn't connected, the screen while it shows something, then the Mac's
 /// other outputs. One with the speaker's name is the same device connected in another way.

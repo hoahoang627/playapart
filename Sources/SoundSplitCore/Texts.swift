@@ -64,13 +64,11 @@ public enum Texts {
     public static let restartPrompt = "SoundSplit wants to restart the Mac's AirPlay."
     public static let quit = "Quit SoundSplit"
     public static let working = "Connecting…"
-    // The menu's first group, below the TV's name
-    public static func shows(_ screen: String) -> String { "\(screen) shows" }
-    public static let nothing = "Nothing", sameAsMac = "The same as the Mac", oneApp = "One window or app of your choice…"
-    public static func toSecondScreen(_ app: String) -> String { "“\(app)” in full screen, the Mac stays free" }
-    public static let secondScreen = "A second screen, the Mac stays free"
-    public static func moveThere(_ app: String) -> String { "Move “\(app)” there" }
-    // Its second has the title speakerLabel
+    // The menu: two lists to choose from
+    public static func showOn(_ screen: String) -> String { "Show on \(screen)" }
+    public static let playOn = "Play sound on"
+    static let nothing = "Nothing", wholeScreen = "Whole Mac screen", secondScreen = "Second screen"
+    static func only(_ app: String) -> String { "Only \(app)" }
     static let bracket = " ("
     static func notByAirPlay(_ name: String) -> String { name + bracket + "not by AirPlay)" }
     /// Behind a speaker that isn't connected: macOS drops the screen when it is.
