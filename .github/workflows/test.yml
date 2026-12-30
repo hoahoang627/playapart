@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-26-intel   # the Apple silicon machines were out of capacity for 15 minutes at a time (2026-12-27); that side is tested before a release
+    runs-on: macos-latest   # the kind GitHub has most of: others kept us waiting for more than half an hour (2026-12-30)
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
