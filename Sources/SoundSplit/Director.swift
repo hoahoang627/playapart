@@ -27,8 +27,14 @@ struct Director {
     /// Restarts a stuck AirPlay and tries once more. The picture goes dark meanwhile: only when the person asked for the steps.
     func runRepairing(_ goal: Goal, log: (String) -> Void = { _ in }) -> Outcome {
         if let refusal = refusal(goal) { return refusal }   // before an app comes forward for nothing
-        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, window = windowToMove(goal), first = run(goal, window, log: log)
-        defer { if window != nil, goal.chosen == .picture, let screen = choice.screen, let back = returnsTo(front, moved: mover?.processIdentifier, isSecondScreen: SecondScreen.isThere(screen)) { OpenApps.bringForward(back) } }
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, sends = goal.picture == .secondScreen && goal.chosen == .picture
+        let wasOnScreen = front.flatMap { app in choice.screen.map { SecondScreen.shows(app, on: $0) } } ?? false
+        let result = repairing(goal, windowToMove(goal), log: log)
+        if sends, let back = returnsTo(front, sent: mover?.processIdentifier, wasOnScreen: wasOnScreen, isSecondScreen: choice.screen.flatMap(SecondScreen.isThere), done: result == .done) { OpenApps.bringForward(back) }
+        return result
+    }
+    private func repairing(_ goal: Goal, _ window: FrontWindow?, log: (String) -> Void) -> Outcome {
+        let first = run(goal, window, log: log)
         guard first == .stuck else { return first }
         if let screen = choice.screen, now.screen != nil, SecondScreen.isThere(screen) == nil { return .needsLid(screen) }
         log("restarting AirPlay")
@@ -126,9 +132,10 @@ struct Director {
     /// Just after the screen connected: it shows everything already, unless macOS remembered it as a second screen.
     private func wholeDesktop(_ screens: Set<CGDirectDisplayID>) -> Outcome {
         guard let screen = choice.screen else { return .done }
-        _ = wait(Self.followSeconds) { SecondScreen.found(after: screens) }
-        Thread.sleep(forTimeInterval: Self.settleSeconds)
-        return SecondScreen.isThere(screen) == true ? perform(.chooseContent(.same), screens) : .done
+        func look() -> Arrival { _ = SecondScreen.found(after: screens); return arrival(isSecondScreen: SecondScreen.isThere(screen), isMirrored: SecondScreen.isMirrored()) }
+        _ = wait(Self.extendSeconds) { look() != .notYet }
+        Thread.sleep(forTimeInterval: Self.settleSeconds)   // it can still change
+        return look() == .secondScreen ? perform(.chooseContent(.same), screens) : .done
     }
     private func disconnectScreen() -> Outcome {
         guard let screen = choice.screen else { return .done }

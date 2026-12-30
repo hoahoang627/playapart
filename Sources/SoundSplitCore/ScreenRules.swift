@@ -47,9 +47,21 @@ public func isRealWindow(width: Double, height: Double, alpha: Double) -> Bool {
 }
 public enum WindowSize { public static let leastWidth = 300.0, leastHeight = 200.0, standIn = 500.0, most = 0.8 }
 
-/// The app that gets the keyboard back after another one went to the screen, so that the person goes on where they were. None when
-/// it is the same app, or when the screen isn't known to be one of its own: it would cover what has just been put there.
-public func returnsTo(_ before: Int32?, moved: Int32?, isSecondScreen: Bool?) -> Int32? { isSecondScreen == true && moved != nil && before != moved ? before : nil }
+/// The app that gets the keyboard back after another one was sent to the screen, so that the person goes on where they were. Not
+/// one that was on the screen itself, and none when the screen isn't known to be one of its own: it would cover what has just
+/// been put there. When nothing was sent, everything is as before.
+public func returnsTo(_ before: Int32?, sent: Int32?, wasOnScreen: Bool, isSecondScreen: Bool?, done: Bool) -> Int32? {
+    guard sent != nil, before != sent else { return nil }
+    return !done || (isSecondScreen == true && !wasOnScreen) ? before : nil
+}
+
+/// How a screen shows itself after it connected. macOS connects one as a second screen again when it was one before.
+public enum Arrival { case notYet, showsEverything, secondScreen }
+/// "isSecondScreen" is nil with the lid closed: it is the only screen, and shows everything there is.
+public func arrival(isSecondScreen: Bool?, isMirrored: Bool) -> Arrival {
+    guard let isSecondScreen else { return .showsEverything }
+    return isSecondScreen ? .secondScreen : isMirrored ? .showsEverything : .notYet
+}
 
 /// Whether a window takes up most of a screen: a film that has left full screen is still the app on the TV (1920 x 1050 of 1080).
 public func isMostOf(_ screen: CGRect, _ window: CGRect) -> Bool {

@@ -494,14 +494,31 @@ final class RememberedScreenTests: XCTestCase {
             }
         }
     }
+    func testItIsChosenOnlyWhenTheTVCameBackAsASecondScreen() {
+        XCTAssertEqual(arrival(isSecondScreen: true, isMirrored: false), .secondScreen); XCTAssertEqual(arrival(isSecondScreen: true, isMirrored: true), .secondScreen, "two other displays show the same")
+        XCTAssertEqual(arrival(isSecondScreen: false, isMirrored: true), .showsEverything); XCTAssertEqual(arrival(isSecondScreen: false, isMirrored: false), .notYet)
+        XCTAssertEqual(arrival(isSecondScreen: nil, isMirrored: false), .showsEverything, "the lid is closed")
+    }
+    func testWhenItCantBeChosenTheSoundStillGoesWhereItWasWanted() {
+        let before = situation([speakers, phone], current: phone), now = situation([speakers, phone, tv], current: tv), failed = Step.chooseContent(.same)
+        XCTAssertEqual(recovery(from: failed, to: Goal(.same, .speaker, chosen: .picture), now: now, before: before), [.moveSoundToSpeaker])
+        XCTAssertEqual(recovery(from: failed, to: Goal(.same, .output(uid: speakers.uid, name: speakers.name), chosen: .picture), now: now, before: before), [.moveSoundTo(uid: speakers.uid, name: speakers.name)])
+        XCTAssertEqual(recovery(from: failed, to: Goal(.same, .screen, chosen: .picture), now: now, before: before), [])
+        XCTAssertEqual(recovery(from: failed, to: Goal(.same, .speaker, chosen: .picture), now: now, before: now), [], "it was there before: nothing moved")
+    }
 }
 
 final class KeyboardTests: XCTestCase {
     private let writing: Int32 = 100, film: Int32 = 200
+    private func back(_ before: Int32?, sent: Int32?, wasOnScreen: Bool = false, isSecondScreen: Bool? = true, done: Bool = true) -> Int32? { returnsTo(before, sent: sent, wasOnScreen: wasOnScreen, isSecondScreen: isSecondScreen, done: done) }
     func testThePersonGoesOnWhereTheyWere() {
-        XCTAssertEqual(returnsTo(writing, moved: film, isSecondScreen: true), writing); XCTAssertNil(returnsTo(film, moved: film, isSecondScreen: true), "they were in it")
-        for only in [nil, false] as [Bool?] { XCTAssertNil(returnsTo(writing, moved: film, isSecondScreen: only), "it would cover the film") }
-        XCTAssertNil(returnsTo(nil, moved: film, isSecondScreen: true)); XCTAssertNil(returnsTo(writing, moved: nil, isSecondScreen: true))
+        XCTAssertEqual(back(writing, sent: film), writing); XCTAssertNil(back(film, sent: film), "they were in it")
+        for only in [nil, false] as [Bool?] { XCTAssertNil(back(writing, sent: film, isSecondScreen: only), "it would cover the film") }
+        XCTAssertNil(back(nil, sent: film)); XCTAssertNil(back(writing, sent: nil))
+    }
+    func testTheAppThatWasOnTheTVStaysAway() { XCTAssertNil(back(writing, sent: film, wasOnScreen: true), "the TV would show it again") }
+    func testAfterAFailureEverythingIsAsBefore() {
+        for only in [nil, false, true] as [Bool?] { XCTAssertEqual(back(writing, sent: film, wasOnScreen: true, isSecondScreen: only, done: false), writing) }
     }
 }
 

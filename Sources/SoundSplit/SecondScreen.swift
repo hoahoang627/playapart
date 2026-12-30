@@ -42,6 +42,13 @@ enum SecondScreen {
     static func filledBy(on device: String) -> pid_t? {
         bounds(of: device).flatMap { screen in ordinary(owners { $0 == screen }) }
     }
+    /// Whether some displays show the same.
+    static func isMirrored() -> Bool {
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(most)), count: UInt32 = 0
+        return CGGetOnlineDisplayList(most, &ids, &count) == .success && ids.prefix(Int(count)).contains { CGDisplayIsInMirrorSet($0) != 0 }
+    }
+    /// The app has a window on it that shows now.
+    static func shows(_ app: pid_t, on device: String) -> Bool { bounds(of: device).map { screen in owners { screen.contains(CGPoint(x: $0.midX, y: $0.midY)) }.contains(app) } ?? false }
     /// The app that takes up most of it, also when it has left full screen.
     static func mostlyFilledBy(on device: String) -> pid_t? {
         bounds(of: device).flatMap { screen in ordinary(owners { isMostOf(screen, $0) }) }

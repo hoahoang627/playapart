@@ -188,7 +188,14 @@ public func recovery(from failed: Step, to goal: Goal, now: Situation, before: S
     let isNew = now.screen != nil && now.screen?.id != before.screen?.id   // connected by these steps
     switch failed {
     case .chooseSpeaker: return goal.picture == .same && now.screen == nil ? [.connectScreen] : []   // the picture at least
-    case .connectScreen, .chooseContent: return isNew && goal.picture != .same ? [.disconnectScreen] : []   // it shows everything
+    case .connectScreen, .chooseContent:
+        guard isNew else { return [] }
+        guard goal.picture == .same else { return [.disconnectScreen] }   // it shows everything
+        switch goal.sound {   // an empty desktop, but the sound goes where it was wanted
+        case .speaker: return now.speaker != nil ? [.moveSoundToSpeaker] : []
+        case .output(let uid, let name): return [.moveSoundTo(uid: uid, name: name)]
+        case .screen, nil: return []
+        }
     case .moveSoundToSpeaker:
         if before.place == .elsewhere, let old = before.current { return [.moveSoundTo(uid: old.uid, name: old.name)] }
         return now.screen != nil ? [.moveSoundToScreen] : []

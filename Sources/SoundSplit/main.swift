@@ -35,7 +35,7 @@ case Option.look: chosen().look { print($0) }; exit(ExitCode.done)
 case Option.go where values.count == 2 || values.count == 3:   // the third: the app that goes to a second screen
     _ = NSApplication.shared   // without it macOS doesn't say how the screens are arranged
     var director = chosen()
-    if values.count == 3 {
+    if values.count == 3, Target.pictures[values[1]] == .secondScreen {
         director.mover = NSWorkspace.shared.runningApplications.first { $0.localizedName == values[2] && $0.activationPolicy == .regular }
         guard director.mover != nil else { print(Texts.message(.noWindow(values[2]))!); exit(ExitCode.failed) }
     }
