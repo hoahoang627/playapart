@@ -28,6 +28,6 @@ enum AirPlayMessages {
             }
             return true
         }
-        return isOnlyANotice(texts: texts, buttons: buttons.count, fields: fields, about: [choice.speaker, choice.screen]) ? buttons.first : nil
+        return isOnlyANotice(texts: texts, buttons: buttons.count, fields: fields, about: choice.names) ? buttons.first : nil
     }
 }

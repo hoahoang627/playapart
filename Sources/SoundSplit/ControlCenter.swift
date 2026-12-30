@@ -38,9 +38,53 @@ struct ControlCenter {
         }
         return .lost
     }
+    /// Only a switch that was really read as off, twice: a page that is still filling may say so once.
+    static func isOff(_ page: Page) -> Bool {
+        for _ in 0..<2 {
+            guard case .found(_, let element) = find(on: page), (value(element, kAXValueAttribute) as? NSNumber)?.boolValue == false else { return false }
+            usleep(look)
+        }
+        return true
+    }
+    static func isOn(_ page: Page) -> Bool { if case .found(let control, _) = find(on: page) { return control.isOn }; return false }
     /// The result says nothing useful: macOS may answer "cannot complete" for a press that worked. See what it did instead.
     static func press(_ element: AXUIElement) { _ = AXUIElementPerformAction(element, kAXPressAction as CFString) }
     static func close() { if isOpen { toggle() } }
+
+    /// Opens macOS's window for what a connected screen shows and answers it. False: the window didn't open. It stays open
+    /// for the person where a button in it has another name.
+    static func choose(_ picture: Showing, on device: String) -> Bool {
+        guard let presses = ContentWords.presses(for: picture), case .found(let control, _) = find(on: .screenMirroring(device: device)), let panel = app() else { return false }
+        var opener: AXUIElement?
+        for _ in 0..<mostLooksOnPage {   // just after the device connected its button can come a moment later
+            opener = button(ContentWords.open, ContentWords.page, in: panel, where: { text($0, kAXIdentifierAttribute) == control.identifier })
+            if opener != nil { break }
+            usleep(look)
+        }
+        guard let opener else { return false }
+        press(opener)
+        for _ in 0..<mostLooksOnPage {
+            usleep(look)
+            guard let asker = NSRunningApplication.runningApplications(withBundleIdentifier: helper).first.map({ AXUIElementCreateApplication($0.processIdentifier) }),
+                  let choice = button([presses.choice], ContentWords.question, in: asker) else { continue }
+            close()   // before the picker opens
+            press(choice); usleep(settle)
+            if let confirm = button([presses.confirm], ContentWords.question, in: asker) { press(confirm) }
+            return true
+        }
+        return false
+    }
+    private static let helper = "com.apple.controlcenter.helper"   // shows that window
+    private static func button(_ keys: [String], _ file: String, in root: AXUIElement, where isRight: (AXUIElement) -> Bool = { _ in true }) -> AXUIElement? {
+        guard let table = NSDictionary(contentsOfFile: ContentWords.folder + file) as? [String: Any] else { return nil }
+        let words = ContentWords.all(keys, in: table); var found: AXUIElement?
+        walk(root) { element in
+            let isIt = text(element, kAXRoleAttribute) == kAXButtonRole && !words.isDisjoint(with: [text(element, kAXTitleAttribute), text(element, kAXDescriptionAttribute)]) && isRight(element)
+            if isIt { found = element }
+            return !isIt
+        }
+        return found
+    }
 
     static var isOpen: Bool { app().map { children($0).contains { text($0, kAXRoleAttribute) == kAXWindowRole } } ?? false }
     /// Opens it, or closes it when it is open. The answer says "not supported" even when it worked: see isOpen instead.

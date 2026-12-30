@@ -27,8 +27,12 @@ enum AudioOutputs {
         var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
         guard AudioObjectGetPropertyData(system, &devices, 0, nil, &size, &ids) == noErr else { return [] }
         return ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size).filter(hasOutput).map {
-            Output(id: $0, name: text($0, kAudioObjectPropertyName), uid: text($0, kAudioDevicePropertyDeviceUID))
+            Output(id: $0, name: text($0, kAudioObjectPropertyName), uid: text($0, kAudioDevicePropertyDeviceUID), canBeChosen: canBeChosen($0))
         }
+    }
+    private static func canBeChosen(_ id: AudioObjectID) -> Bool {
+        var can = address(kAudioDevicePropertyDeviceCanBeDefaultDevice, kAudioObjectPropertyScopeOutput), value: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(id, &can, 0, nil, &size, &value) == noErr && value != 0
     }
     static func currentID() -> UInt32? {
         var current = address(kAudioHardwarePropertyDefaultOutputDevice), id = AudioObjectID(0), size = UInt32(MemoryLayout<AudioObjectID>.size)

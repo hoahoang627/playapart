@@ -1,10 +1,28 @@
-# SoundSplit
+# SoundSplit for AirPlay
+
+**Film or slides on your TV, sound on any phone or speaker with AirPlay, and your Mac stays free.**
+
+![A Mac sends the picture to a TV and the sound to a phone or a speaker, while the Mac stays free](docs/soundsplit.png)
+
+[**Download for Mac**](https://github.com/hoahoang627/soundsplit/releases/latest) · [User guide](docs/guide.md) · free and open source
 
 [![test](https://github.com/hoahoang627/soundsplit/actions/workflows/test.yml/badge.svg)](https://github.com/hoahoang627/soundsplit/actions/workflows/test.yml)
 
-A small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on a speaker, a stereo or a phone.
+SoundSplit is a small macOS menu bar app that keeps your Mac's **picture on one AirPlay device** and sends its **sound to another**: a film on the TV, its sound on any phone or speaker with AirPlay; or slides on the meeting room's TV and your notes on the Mac.
 
-macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound.
+macOS can do this, but it doesn't make it easy: choosing another AirPlay device for sound in Control Center can disconnect the TV. SoundSplit connects the two in the order that works, and afterwards moves only the sound. It can also put just one app on the TV in full screen while the Mac stays free, also with the lid closed, or send only the sound, without a TV.
+
+## Questions people ask
+
+**Can a Mac AirPlay video to the TV and audio to a different speaker?** Yes. macOS can keep both connections, but only when they are made in the right order. SoundSplit does that with one click.
+
+**Why does my TV disconnect when I change the sound output?** Control Center can treat a new AirPlay speaker as a replacement for the TV and end the mirroring. SoundSplit connects the speaker first and the TV second, then moves only the sound.
+
+**Can I use my Mac while a film plays on the TV?** Yes. Go to the film's window and choose **Only** and the app's name in SoundSplit's menu. The film goes to the TV in full screen, and the Mac's screen is free.
+
+**Can I show PowerPoint slides on the TV and keep my notes on the Mac?** Yes: [slides on the TV, notes on the Mac](docs/guide.md#slides-on-the-tv-notes-on-the-mac).
+
+**Can my phone be the speaker?** Yes, if it can receive AirPlay. An Android phone does with a [receiver app](docs/guide.md#a-phone-or-tablet-as-the-speaker).
 
 ## What it works with
 
@@ -45,9 +63,9 @@ Without an Apple developer certificate on your Mac the app is signed for this Ma
 ## Use
 
 1. Turn on your AirPlay TV and speaker, and open SoundSplit.
-2. In **Settings**, choose the speaker under **Sound on** and the TV under **Picture on**.
+2. In **Settings**, choose the speaker under **Sound on** and the TV under **Picture on**, or **No TV, only sound**.
 3. Click **Allow…** and follow the steps, so that SoundSplit may connect the devices. On macOS 27.3 and later you add it by hand; the [guide](docs/guide.md#allow-it-to-connect-devices-once) shows each step.
-4. Click the speaker icon in the menu bar and choose **Sound on …, picture on …**.
+4. Click the speaker icon in the menu bar. Choose what the TV shows and where the sound goes.
 
 The **[user guide](docs/guide.md)** has every step with a picture, starting with the Mac, using a phone as the speaker, and what to do when there is no sound.
 
@@ -68,8 +86,9 @@ APP=~/Applications/SoundSplit.app/Contents/MacOS/SoundSplit
 $APP --status       # where sound and picture are now
 $APP --devices      # the AirPlay devices on the network
 $APP --look         # opens Control Center's pages and says what it finds; presses no device
-$APP --go speaker   # sound on the sound device, picture on the picture device
-$APP --go screen    # both on the picture device
+$APP --go tv same                      # the picture device shows the same as the Mac; also: nothing, one-app
+$APP --go tv second-screen "Safari"    # makes it a second screen and moves that app's window there, in full screen
+$APP --go sound "Headphones"           # the sound to an output, by its name in the menu
 $APP --login on     # open with the Mac; off: don't
 $APP --tv-power     # whether the TV says it is on
 $APP --helper       # whether the admin helper is allowed; on: ask for it, off: remove it
@@ -82,7 +101,7 @@ Started from Terminal, these use Terminal's permission, not SoundSplit's own. Th
 ./test-permission.sh
 ```
 
-Tried with real devices for version 1.0.0: moving the sound both ways, and reconnecting the TV. Not yet tried from start to end: connecting a sound device that is missing from the Mac's list, the messages for a stuck connection, and restarting AirPlay from Settings (the same command from Terminal did help).
+Tried with real devices: moving the sound both ways, reconnecting the TV, the TV as a second screen, a PowerPoint slide show with the notes on the Mac, and restarting a stuck AirPlay. Tried with [UxPlay](https://github.com/FDH2/UxPlay) as the TV: only sound, and one app. It is a handy stand-in: `uxplay -n TestTV -vs fakesink -as 0` accepts a picture without showing it. Not yet tried: the admin helper, and a dropped picture that comes back by itself.
 
 ## Contribute
 

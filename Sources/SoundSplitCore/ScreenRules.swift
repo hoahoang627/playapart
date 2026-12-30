@@ -1,0 +1,40 @@
+// What is on the TV when it is a second screen: rules only.
+import Foundation
+
+/// What the screen shows, from what was known and what the Mac's displays say. "isSecondScreen" is nil when nobody can tell:
+/// with the lid closed the TV is the Mac's only display, whatever it was before. That the screen shows only one app is known
+/// from the person's last choice alone.
+public func shown(_ known: Showing, isSecondScreen: Bool?) -> Showing {
+    guard let isSecondScreen else { return known }
+    if isSecondScreen { return .secondScreen }
+    return known == .oneApp ? .oneApp : .same
+}
+
+/// The TV among the displays when it has just become a second screen, for the time until macOS gives its name. While it shows
+/// the same as the Mac, the TV can be the only active display, and the one that then appears is the Mac's own (macOS 27.3.1,
+/// 2026-12-30). nil: nobody can tell, so its name has to.
+public func appeared(_ now: Set<UInt32>, after before: Set<UInt32>, builtIn: Set<UInt32>) -> UInt32? {
+    let new = now.subtracting(before)
+    return new.count == 1 && new.isDisjoint(with: builtIn) ? new.first : nil
+}
+
+/// With the lid closed the TV is the Mac's only screen. macOS then shows the usual desktop on it, and the film, in full screen
+/// on a desktop of its own, is hidden behind that (macOS 27.3.1, 2026-12-30).
+public struct LidWatch {
+    public static let lookAgainSeconds = 3.0   // after a change of the displays: windows arrive later
+    public static let passingSeconds = 2 * lookAgainSeconds   // meanwhile a look can miss the second screen or its app
+    private var app: Int32?   // fills the second screen, by its process
+    private var missedAt: Date?
+    public init() {}
+    /// "filledBy": the app that fills the screen now. Answers, once for each closing, the app that has to come forward.
+    public mutating func see(isSecondScreen: Bool?, filledBy: Int32?, at time: Date) -> Int32? {
+        if isSecondScreen == true, let filledBy { app = filledBy; missedAt = nil; return nil }
+        if let missedAt, time.timeIntervalSince(missedAt) > Self.passingSeconds { app = nil }   // it left the screen long ago
+        guard isSecondScreen == nil else { missedAt = missedAt ?? time; return nil }
+        defer { app = nil; missedAt = nil }
+        return app
+    }
+}
+
+/// Whether these steps would leave the Mac without any screen: with the lid closed it would fall asleep half way.
+public func needsLid(_ plan: [Step], from now: Situation, isOnlyScreen: Bool) -> Bool { isOnlyScreen && now.screen != nil && plan.contains(.chooseSpeaker) }
