@@ -509,16 +509,17 @@ final class RememberedScreenTests: XCTestCase {
 }
 
 final class FrontWatchTests: XCTestCase {
-    private let start = Date(timeIntervalSince1970: 0), atOnce = 0.0, soon = FrontWatch.lookSeconds
+    private let start = Date(timeIntervalSince1970: 0), atOnce = 0.0, soon = FrontWatch.lookSeconds, again = FrontWatch.againSeconds + FrontWatch.lookSeconds
     private lazy var watch = FrontWatch(at: start)
-    private func see(_ isSeen: Bool, after seconds: Double) -> FrontWatch.Move { watch.see(isSeen: isSeen, at: start.addingTimeInterval(seconds)) }
+    private func see(_ isSeen: Bool, isOnlyScreen: Bool = true, after seconds: Double) -> FrontWatch.Move { watch.see(isSeen: isSeen, isOnlyScreen: isOnlyScreen, at: start.addingTimeInterval(seconds)) }
     func testTheFilmIsAskedForAtOnce() {
         XCTAssertEqual(see(false, after: atOnce), .ask); XCTAssertEqual(see(false, after: soon), .wait, "macOS is changing the desktop")
-        XCTAssertEqual(see(false, after: FrontWatch.againSeconds + soon), .askAgain); XCTAssertEqual(see(false, after: FrontWatch.againSeconds + 2 * soon), .wait)
-        XCTAssertEqual(see(true, after: 2 * FrontWatch.againSeconds), .wait)
+        XCTAssertEqual(see(false, after: again), .ask); XCTAssertEqual(see(false, after: again + soon), .wait)
+        XCTAssertEqual(see(false, after: 2 * again), .askAgain, "asking twice didn't help"); XCTAssertEqual(see(true, after: 3 * again), .wait)
     }
     func testADesktopThatComesALittleLaterIsNoticed() { XCTAssertEqual(see(true, after: atOnce), .wait); XCTAssertEqual(see(false, after: soon), .ask) }
     func testAfterAWhileThePersonMayGoAnywhere() { for seen in [true, false] { XCTAssertEqual(see(seen, after: FrontWatch.watchSeconds), .finished) } }
+    func testWhoOpensTheLidKeepsTheKeyboard() { XCTAssertEqual(see(false, after: atOnce), .ask); XCTAssertEqual(see(false, isOnlyScreen: false, after: again), .finished) }
 }
 
 final class KeyboardTests: XCTestCase {

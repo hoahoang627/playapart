@@ -62,7 +62,7 @@ enum SecondScreen {
         while true {
             let isSeen = bounds(of: device).map { screen in owners { $0 == screen }.contains(id) } ?? false, now = Date()
             seenAt = isSeen ? seenAt ?? now : nil
-            switch watch.see(isSeen: isSeen, at: now) {
+            switch watch.see(isSeen: isSeen, isOnlyScreen: isThere(device) == nil, at: now) {
             case .finished: return seenAt.map { $0.timeIntervalSince(start) }
             case .wait: break
             case .askAgain: DispatchQueue.main.sync { NSApp.activate(ignoringOtherApps: true) }; OpenApps.bringForward(id)   // it was the front app already

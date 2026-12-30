@@ -40,18 +40,19 @@ public struct LidWatch {
 /// Brings the film back as soon as the desktop covers it. macOS shows the desktop at once, but can change the app in front a little
 /// later, and takes no notice of a wish for the app that is in front already: so SoundSplit looks for a while and asks again.
 public struct FrontWatch {
-    public static let watchSeconds = 3.0, againSeconds = 0.6, lookSeconds = 0.1   // it took 1.6 s to ask and 0.7 s to change before
+    public static let watchSeconds = 3.0, againSeconds = 0.6, lookSeconds = 0.1, plainAsks = 2   // it took 1.6 s to ask and 0.7 s to change before
     public enum Move { case wait, ask, askAgain, finished }
     private let start: Date
-    private var askedAt: Date?
+    private var askedAt: Date?, asked = 0
     public init(at time: Date) { start = time }
-    public mutating func see(isSeen: Bool, at time: Date) -> Move {
-        if time.timeIntervalSince(start) >= Self.watchSeconds { return .finished }   // then the person may go to another window
+    /// "isOnlyScreen": the lid is still closed. "askAgain" also takes the front away from the app for a moment: only when asking
+    /// twice didn't help.
+    public mutating func see(isSeen: Bool, isOnlyScreen: Bool, at time: Date) -> Move {
+        if !isOnlyScreen || time.timeIntervalSince(start) >= Self.watchSeconds { return .finished }   // the person goes on
         if isSeen { return .wait }
-        guard let last = askedAt else { askedAt = time; return .ask }
-        guard time.timeIntervalSince(last) >= Self.againSeconds else { return .wait }
-        askedAt = time
-        return .askAgain
+        if let askedAt, time.timeIntervalSince(askedAt) < Self.againSeconds { return .wait }
+        askedAt = time; asked += 1
+        return asked <= Self.plainAsks ? .ask : .askAgain
     }
 }
 
