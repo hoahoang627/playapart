@@ -60,9 +60,9 @@ case Option.delay where values.count <= 1:   // for the output that plays now; t
     print("\(now?.name ?? "-"): \(Texts.delay(Settings.delay(for: now))), \(offer)")
     print("plays: \(now.map(AudioProcesses.play) ?? false), listens: \(AudioProcesses.recording()), a call: \(AudioProcesses.recording().contains(where: isCall))"); exit(ExitCode.done)
 #if DEBUG
-case Option.drawSettings where values.count == 1:   // a picture of the Settings window, without showing it
+case Option.drawSettings where (1...2).contains(values.count):   // a picture of the Settings window, without showing it, also as on a low screen
     _ = NSApplication.shared
-    exit(SettingsWindow(changed: {}).draw(to: URL(fileURLWithPath: values[0]), after: searchSeconds) ? ExitCode.done : ExitCode.failed)
+    exit(SettingsWindow(changed: {}).draw(to: URL(fileURLWithPath: values[0]), after: searchSeconds, room: values.count > 1 ? Double(values[1]) : nil) ? ExitCode.done : ExitCode.failed)
 #endif
 case let unknown? where unknown.hasPrefix(Option.prefix): fputs(usage + "\n", stderr); exit(ExitCode.usage)
 default:

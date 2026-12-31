@@ -21,6 +21,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var delayOffer = DelayOffer.nothing
     @Published private(set) var delay = 0.0
     @Published private(set) var delayPause: DelayPause?
+    @Published var room = Double.infinity          // how high the window's content may be on this screen
     @Published var delayTrouble: String?
     @Published private var nearby: Set<String> = []
     private static let permissionPause = 1.0        // s between looks at the permission while the window is open
@@ -78,11 +79,24 @@ final class SettingsModel: ObservableObject {
     }
 }
 
+/// As high as its content, but never higher than "most": the content scrolls then.
+struct AtMost: Layout {
+    let most: Double
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let whole = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
+        return CGSize(width: whole.width, height: min(whole.height, most))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 struct SettingsView: View {
     private static let width = 480.0, secondsWidth = 52.0
     @ObservedObject var model: SettingsModel
 
-    var body: some View {
+    var body: some View { AtMost(most: model.room) { form } }
+    private var form: some View {
         Form {
             Section {
                 devicePicker(Texts.speakerLabel, model.speaker, model.choose(speaker:))
@@ -132,7 +146,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped).frame(width: Self.width).fixedSize(horizontal: false, vertical: true)
+        .formStyle(.grouped).frame(width: Self.width)
     }
     private func explanation(_ text: String) -> some View {
         Text(text).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -166,12 +180,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) { model.closed() }
     func askPermission() { show(); model.askPermission(pressed: false) }
     func show() {
+        if let screen = window.screen ?? NSScreen.main { model.room = window.contentRect(forFrameRect: screen.visibleFrame).height }
         model.opened()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
     #if DEBUG
-    func draw(to file: URL, after seconds: Double) -> Bool {
+    /// "room": as on a screen of that height.
+    func draw(to file: URL, after seconds: Double, room: Double? = nil) -> Bool {
+        if let room { model.room = room }
         model.opened()
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))   // the devices answer meanwhile
         guard let view = window.contentView else { return false }
