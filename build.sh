@@ -6,7 +6,7 @@
 set -eu
 cd "$(dirname "$0")"
 # The id is from the app's first name, SoundSplit: with another one everybody would have to give the permission again.
-APP_NAME=PlayApart; HELPER_NAME=PlayApartHelper; BUNDLE_ID=com.hoahoang.soundsplit; HELPER_ID=$BUNDLE_ID.helper; VERSION=1.2.0; OLDEST_MACOS=14.0
+APP_NAME=PlayApart; HELPER_NAME=PlayApartHelper; BUNDLE_ID=com.hoahoang.soundsplit; HELPER_ID=$BUNDLE_ID.helper; VERSION=1.3.0; OLDEST_MACOS=14.0
 DEVELOPMENT_CERTIFICATE="Apple Development"; AD_HOC=-
 APP=".build/$APP_NAME.app"
 if [ "${1:-}" = "--version" ]; then echo "$VERSION"; exit 0; fi
