@@ -3,7 +3,7 @@ import Foundation
 import PlayApartCore
 
 enum Settings {
-    private static let speakerKey = "speaker", screenKey = "screen", keepsKey = "keepsConnected", habitKey = "soundHabit", delaysKey = "soundDelays", heardKey = "delayedSoundHeard"
+    private static let speakerKey = "speaker", screenKey = "screen", keepsKey = "keepsConnected", habitKey = "soundHabit", delaysKey = "soundDelays"
     static var speaker: String? {
         get { chosen(speakerKey) }
         set { UserDefaults.standard.set(newValue, forKey: speakerKey) }
@@ -25,8 +25,6 @@ enum Settings {
     }
     /// Seconds for each output, by its uid. 0 isn't kept.
     static func delay(for output: Output?) -> Double { output.flatMap { (UserDefaults.standard.dictionary(forKey: delaysKey) ?? [:])[$0.uid] as? Double } ?? 0 }
-    /// Sound has arrived to be held back, so macOS allows it.
-    static var wasHeard: Bool { get { UserDefaults.standard.bool(forKey: heardKey) } set { UserDefaults.standard.set(newValue, forKey: heardKey) } }
     static func setDelay(_ seconds: Double, for output: Output) {
         var all = UserDefaults.standard.dictionary(forKey: delaysKey) ?? [:]
         all[output.uid] = seconds > 0 ? min(seconds, DelayLimit.mostSeconds) : nil

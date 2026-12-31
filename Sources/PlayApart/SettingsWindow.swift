@@ -23,6 +23,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var delayPause: DelayPause?
     @Published var room = Double.infinity          // how high the window's content may be on this screen
     @Published var delayTrouble: String?
+    var delayGetsNothing = false, hasPicture = false   // what the menu knows; looked at with the output
     @Published private var nearby: Set<String> = []
     private static let permissionPause = 1.0        // s between looks at the permission while the window is open
     private let devices = NearbyDevices()
@@ -35,8 +36,7 @@ final class SettingsModel: ObservableObject {
     private func lookAtOutput() {
         let now = AudioOutputs.all().first { $0.id == AudioOutputs.currentID() }, offer = PlayApartCore.delayOffer(now, channels: now.map { AudioOutputs.channels($0.id) } ?? 0), saved = Settings.delay(for: now)
         if now != output { output = now }; if offer != delayOffer { delayOffer = offer }; if saved != delay { delay = saved }
-        let hasPicture = AudioOutputs.all().contains { $0.name == Settings.choice?.screen && $0.uid.hasSuffix(UIDEnding.screen) }
-        let pause = PlayApartCore.delayPause(saved: saved, offer: offer, hasPicture: hasPicture, recording: AudioProcesses.recording()); if pause != delayPause { delayPause = pause }
+        let pause = PlayApartCore.delayPause(saved: saved, offer: offer, hasPicture: hasPicture, recording: AudioProcesses.recording(), nothingArrives: delayGetsNothing); if pause != delayPause { delayPause = pause }
     }
     var delayWords: String {
         if let delayTrouble { return delayTrouble }
@@ -176,7 +176,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     init(changed: @escaping () -> Void) { model = SettingsModel(changed: changed) }
     var isRestarting: Bool { model.restarting }
     func connecting(_ now: Bool) { model.connecting = now }
-    func delayFailed(_ why: String) { model.delayTrouble = why }
+    func delayFailed(_ why: String?) { model.delayTrouble = why }
+    func delayGetsNothing(_ now: Bool) { model.delayGetsNothing = now }
+    func pictureIs(_ there: Bool) { model.hasPicture = there }
     func windowWillClose(_ notification: Notification) { model.closed() }
     func askPermission() { show(); model.askPermission(pressed: false) }
     func show() {

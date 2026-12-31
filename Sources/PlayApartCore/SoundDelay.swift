@@ -5,8 +5,8 @@ public enum DelayLimit {
     public static let mostSeconds = 5.0, stepSeconds = 0.05
     public static let channels = 1...2        // a tap mixes more down to two
     public static let quietSeconds = 60.0     // nothing plays: the output is let go, so that the Mac can sleep
-    public static let silentSeconds = 20.0    // an app plays and nothing has ever arrived: macOS refused, or its question is still open
-    public static let mostMissedLooks = 2     // the output doesn't ask for sound any more
+    public static let silentSeconds = 20.0    // an app plays, but nothing arrives
+    public static let stoppedSeconds = 5.0    // the output doesn't ask for sound any more; Bluetooth needs a while to start
     /// The step nearest to where the slider is.
     public static func nearest(_ seconds: Double) -> Double { min(max((seconds / stepSeconds).rounded() * stepSeconds, 0), mostSeconds) }
 }
@@ -16,12 +16,12 @@ public enum DelayOffer: Equatable {
     case offered(String), airPlay(String), screen, tooManyChannels(String), nothing
 }
 /// Why a saved delay is off now, when the person could wonder.
-public func delayPause(saved: Double, offer: DelayOffer, hasPicture: Bool, recording: [String]) -> DelayPause? {
+public func delayPause(saved: Double, offer: DelayOffer, hasPicture: Bool, recording: [String], nothingArrives: Bool = false) -> DelayPause? {
     guard case .offered = offer, saved > 0 else { return nil }
     if !hasPicture { return .noPicture }
-    return recording.first(where: isCall).map(DelayPause.call)
+    return recording.first(where: isCall).map(DelayPause.call) ?? (nothingArrives ? .nothingArrives : nil)
 }
-public enum DelayPause: Equatable { case noPicture, call(String)   // the app's bundle id
+public enum DelayPause: Equatable { case noPicture, nothingArrives, call(String)   // the app's bundle id
 }
 public func delayOffer(_ output: Output?, channels: Int) -> DelayOffer {
     guard let output else { return .nothing }
@@ -43,28 +43,32 @@ enum Listeners {
     static let people = ["com.apple.avconferenced", "com.apple.FaceTime", "com.apple.WebKit", "com.apple.Safari", "com.apple.VoiceMemos", "com.apple.QuickTimePlayerX", "com.apple.garageband", "com.apple.logic"]
 }
 
-/// Looks once a second whether the held-back sound is all right.
+/// Decides when the sound is held back. It only listens at first, while the apps play directly: nobody is left in silence when
+/// macOS doesn't allow it, or while its question is still open. Once sound has arrived, it takes over.
 public struct DelayWatch {
-    public enum Finding: Equatable { case fine, quiet, nothingHeard, stopped }
-    private var playedAt: Date, waitingSince: Date?, missed = 0, wasHeard: Bool
-    /// "wasHeard": sound has arrived before, so macOS allows it.
-    public init(at time: Date, wasHeard: Bool) { playedAt = time; self.wasHeard = wasHeard }
+    public enum Finding: Equatable { case stay, hold, listen, quiet, stopped }
+    public private(set) var holds = false
+    /// An app plays, and it has never arrived here: most likely macOS doesn't allow it.
+    public private(set) var nothingArrives = false
+    private var playedAt: Date, askedAt: Date, silentSince: Date?
+    public init(at time: Date) { playedAt = time; askedAt = time }
     /// "othersPlay": an app plays to this output. "heard": sound arrived since the last look. "asked": so did the output ask.
     public mutating func see(othersPlay: Bool, heard: Bool, asked: Bool, at time: Date) -> Finding {
-        missed = asked ? 0 : missed + 1
-        if missed >= DelayLimit.mostMissedLooks { return .stopped }
-        if heard { wasHeard = true }
-        if othersPlay { playedAt = time } else if time.timeIntervalSince(playedAt) >= DelayLimit.quietSeconds { return .quiet }
-        guard othersPlay, !wasHeard else { waitingSince = nil; return .fine }
-        waitingSince = waitingSince ?? time
-        return time.timeIntervalSince(waitingSince!) >= DelayLimit.silentSeconds ? .nothingHeard : .fine
+        if asked { askedAt = time } else if time.timeIntervalSince(askedAt) >= DelayLimit.stoppedSeconds { return .stopped }
+        if othersPlay || heard { playedAt = time } else if time.timeIntervalSince(playedAt) >= DelayLimit.quietSeconds { return .quiet }
+        if heard { silentSince = nil; nothingArrives = false; if holds { return .stay }; holds = true; return .hold }
+        guard othersPlay else { silentSince = nil; return .stay }
+        silentSince = silentSince ?? time
+        guard time.timeIntervalSince(silentSince!) >= DelayLimit.silentSeconds else { return .stay }
+        if holds { holds = false; silentSince = time; return .listen }   // a silent scene, or macOS took the permission away
+        nothingArrives = true; return .stay
     }
 }
 
 /// The line in which the sound waits. Two threads know it: the output's own moves the sound, and may neither wait nor allocate;
-/// the other one only sets "wanted" and reads the marks, one word each. Whoever made it frees it, after the output has stopped.
+/// the other one only sets "wanted" and "plays" and reads the marks, one word each. Whoever made it frees it, after the output has stopped.
 public struct DelayLine {
-    struct State { var written = 0, used = 0, wanted = 0, fade = 0; var turns = 0, heard = 0 }
+    struct State { var written = 0, used = 0, wanted = 0, fade = 0; var turns = 0, heard = 0, plays = 0 }
     /// Where a turn's sound comes from or goes to: right is nil for one channel; "step" is the distance between two samples.
     public struct Place {
         let left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>?, step: Int
@@ -82,6 +86,8 @@ public struct DelayLine {
     }
     public func free() { samples.deallocate(); state.deallocate() }
     public func set(_ seconds: Double) { state.pointee.wanted = Int(min(max(seconds, 0), DelayLimit.mostSeconds) * rate) }
+    /// Whether the held-back sound is given out. Until then it is only taken in, and the output gets silence.
+    public func play(_ on: Bool) { state.pointee.plays = on ? 1 : 0 }
     public var turns: Int { state.pointee.turns }   // how often the output asked
     public var heard: Int { state.pointee.heard }   // in how many of them something could be heard
 
@@ -96,6 +102,7 @@ public struct DelayLine {
         if state.pointee.fade == 0, state.pointee.wanted != state.pointee.used { state.pointee.fade = Self.fadeFrames }
         for frame in 0..<frames {
             let now = state.pointee.written + frame
+            if state.pointee.plays == 0 { to.left[frame * to.step] = 0; to.right?[frame * to.step] = 0; continue }
             var left = sample(now - state.pointee.used, 0), right = sample(now - state.pointee.used, 1)
             if state.pointee.fade > 0 {
                 let old = Float(state.pointee.fade) / Float(Self.fadeFrames), target = state.pointee.wanted

@@ -83,7 +83,7 @@ public enum Texts {
         case .offered(let name): return "The TV shows the picture a little later than “\(name)” plays the sound. Start a film on the TV and move the slider until voices match the lips. PlayApart remembers it for “\(name)” and uses it only while there is a picture on the TV, never during a call. macOS asks you once to allow it."
         case .airPlay(let name): return "“\(name)” plays through AirPlay, and most apps wait for that by themselves. The slider is for headphones, Bluetooth and the Mac's own speakers: choose one of them in the menu first."
         case .screen: return "The TV plays the sound together with the picture. The slider is for headphones, Bluetooth and the Mac's own speakers."
-        case .tooManyChannels(let name): return "“\(name)” has more than two channels. PlayApart can't hold its sound back yet."
+        case .tooManyChannels(let name): return "PlayApart can't hold the sound of “\(name)” back yet: it can do that only for outputs with one or two channels."
         case .nothing: return "The Mac has no sound output now."
         }
     }
@@ -91,11 +91,11 @@ public enum Texts {
     public static func delayPaused(_ pause: DelayPause, name: String?) -> String {
         switch pause {
         case .noPicture: return "Saved. It starts when there is a picture on the TV."
+        case .nothingArrives: return "Off for now: an app plays, but its sound doesn't reach PlayApart. Allow PlayApart in System Settings › Privacy & Security › Screen & System Audio Recording."
         case .call(let id): return "Off for now: \(name ?? id) is using the microphone, and nobody can talk with a delay."
         }
     }
-    public static let delayNotHeard = "No sound arrived to be held back, so it plays directly again. Allow PlayApart in System Settings › Privacy & Security › Screen & System Audio Recording, then move the slider once more"
-    public static let delayNotStarted = "The sound couldn't be held back, so it plays directly again. Move the slider to try once more"
+    public static let delayNotStarted = "The sound couldn't be held back, so it plays directly. Move the slider to try once more"
     public static let noApps = "No app to show"
     static let bracket = " ("
     static func notByAirPlay(_ name: String) -> String { name + bracket + "not by AirPlay)" }

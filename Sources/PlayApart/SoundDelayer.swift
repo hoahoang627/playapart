@@ -7,19 +7,19 @@ import PlayApartCore
 import os
 
 final class SoundDelayer {
-    enum Trouble { case nothingHeard, notStarted }
+    enum News { case failed, nothingArrives(Bool) }
     static let name = "PlayApart delay", uidStart = Helper.app + ".delay."   // its own device in macOS's list: no output to choose
-    private static let lookSeconds = 1.0, stopSeconds = 2.0, inputStreams = 1
+    private static let lookSeconds = 0.25, stopSeconds = 2.0
     private static let log = Logger(subsystem: Helper.app, category: "delay")
     private let queue = DispatchQueue(label: "playapart.delay")   // macOS can take seconds to start an output
-    private let inTrouble: (Trouble) -> Void
+    private let tell: (News) -> Void
     // On that queue only:
     private var output: Output?, seconds = 0.0, resting = false
-    private var tap = AudioObjectID(kAudioObjectUnknown), device = AudioObjectID(kAudioObjectUnknown), player: AudioDeviceIOProcID?
-    private var line: DelayLine?, watch = DelayWatch(at: Date(), wasHeard: false), looks: DispatchSourceTimer?, turns = 0, heard = 0, rate = 0.0
+    private var tap = AudioObjectID(kAudioObjectUnknown), about: AnyObject?, device = AudioObjectID(kAudioObjectUnknown), player: AudioDeviceIOProcID?
+    private var line: DelayLine?, watch = DelayWatch(at: Date()), saidNothingArrives = false, looks: DispatchSourceTimer?, turns = 0, heard = 0, rate = 0.0
 
-    /// "inTrouble": called on the main thread; the sound plays directly again then.
-    init(inTrouble: @escaping (Trouble) -> Void) { self.inTrouble = inTrouble }
+    /// "tell": called on the main thread. After "failed" the sound plays directly.
+    init(tell: @escaping (News) -> Void) { self.tell = tell }
 
     static var isPossible: Bool { if #available(macOS 14.2, *) { return true } else { return false } }
 
@@ -42,12 +42,12 @@ final class SoundDelayer {
 
     @available(macOS 14.2, *) private func play() {
         guard let output else { return }
-        guard start(output) else { stop(); Self.log.error("not started"); DispatchQueue.main.async { self.inTrouble(.notStarted) }; return }
+        guard start(output) else { stop(); Self.log.error("not started"); say(.failed); return }
         Self.log.notice("on: \(self.seconds, format: .fixed(precision: 2), privacy: .public) s")
-        watch = DelayWatch(at: Date(), wasHeard: Settings.wasHeard); turns = 0; heard = 0
+        watch = DelayWatch(at: Date()); turns = 0; heard = 0
         let looks = DispatchSource.makeTimerSource(queue: queue)
         looks.schedule(deadline: .now() + Self.lookSeconds, repeating: Self.lookSeconds); looks.setEventHandler { [weak self] in self?.look() }
-        looks.resume(); self.looks = looks
+        self.looks?.cancel(); looks.resume(); self.looks = looks
     }
     @available(macOS 14.2, *) private func look() {
         guard let output else { return }
@@ -57,20 +57,34 @@ final class SoundDelayer {
         if let now = AudioOutputs.rate(device), now != rate { end(); looks?.cancel(); return play() }   // the line counts samples
         let isHeard = line.heard != heard, isAsked = line.turns != turns
         heard = line.heard; turns = line.turns
-        if isHeard, !Settings.wasHeard { Settings.wasHeard = true }
         switch watch.see(othersPlay: plays, heard: isHeard, asked: isAsked, at: Date()) {
-        case .fine: break
+        case .stay: break
+        case .hold, .listen:
+            let holds = watch.holds
+            Self.log.notice("holds: \(holds)")
+            if holds { line.play(true) }   // before the direct way ends, and after it is back
+            guard mute(holds) else { Self.log.error("not muted"); stop(); return say(.failed) }
+            if !holds { line.play(false) }
         case .quiet: Self.log.notice("quiet: let go"); end(); resting = true   // the looks go on
-        case .nothingHeard: Self.log.error("nothing heard"); stop(); DispatchQueue.main.async { self.inTrouble(.nothingHeard) }
         case .stopped:
             let isThere = AudioOutputs.all().contains(output)   // headphones that were pulled out are no fault
             Self.log.error("the output stopped asking, there: \(isThere)"); stop()
-            if isThere { DispatchQueue.main.async { self.inTrouble(.notStarted) } }
+            if isThere { say(.failed) }
         }
+        if watch.nothingArrives != saidNothingArrives { saidNothingArrives = watch.nothingArrives; say(.nothingArrives(saidNothingArrives)) }
+    }
+    private func say(_ news: News) { DispatchQueue.main.async { self.tell(news) } }
+    /// Whether the apps' direct way is closed.
+    @available(macOS 14.2, *) private func mute(_ on: Bool) -> Bool {
+        guard let about = about as? CATapDescription else { return false }
+        about.muteBehavior = on ? .mutedWhenTapped : .unmuted
+        var asked = AudioOutputs.address(kAudioTapPropertyDescription), value = Unmanaged.passUnretained(about)
+        return AudioObjectSetPropertyData(tap, &asked, 0, nil, UInt32(MemoryLayout<Unmanaged<CATapDescription>>.size), &value) == noErr
     }
     private func stop() {
         if output != nil { Self.log.notice("off") }
         looks?.cancel(); looks = nil; end(); output = nil; seconds = 0; resting = false
+        if saidNothingArrives { saidNothingArrives = false; say(.nothingArrives(false)) }
     }
     /// Takes everything down; the order matters: nobody may use the line any more when it is freed.
     private func end() {
@@ -78,36 +92,51 @@ final class SoundDelayer {
         player = nil
         if device != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(device); device = AudioObjectID(kAudioObjectUnknown) }
         if #available(macOS 14.2, *), tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap); tap = AudioObjectID(kAudioObjectUnknown) }
+        about = nil
         line?.free(); line = nil
     }
     @available(macOS 14.2, *) private func start(_ output: Output) -> Bool {
         guard let own = AudioProcesses.own() else { return false }   // else it would hear itself
         let about = CATapDescription(excludingProcesses: [own], deviceUID: output.uid, stream: 0)   // only what goes to this output
-        about.isPrivate = true; about.muteBehavior = .mutedWhenTapped; about.name = Self.name
+        about.isPrivate = true; about.muteBehavior = .unmuted; about.name = Self.name; self.about = about
         guard AudioHardwareCreateProcessTap(about, &tap) == noErr else { return false }
         let parts: [String: Any] = [
             kAudioAggregateDeviceNameKey: Self.name, kAudioAggregateDeviceUIDKey: Self.uidStart + UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceMainSubDeviceKey: output.uid,
-            // Without its microphone: a Bluetooth headset would go over to the sound of a phone call.
-            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output.uid, kAudioSubDeviceInputChannelsKey: 0]],
+            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output.uid]],
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: about.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]]]
+        let microphones = AudioOutputs.streams(output.id, kAudioObjectPropertyScopeInput)
         guard AudioHardwareCreateAggregateDevice(parts as CFDictionary, &device) == noErr,
-              AudioOutputs.streams(device, kAudioObjectPropertyScopeInput) == Self.inputStreams, let rate = AudioOutputs.rate(device), rate > 0 else { return false }
+              AudioOutputs.streams(device, kAudioObjectPropertyScopeInput) == microphones + 1, let rate = AudioOutputs.rate(device), rate > 0 else { return false }
         let line = DelayLine(rate: rate, seconds: seconds)
         self.line = line; self.rate = rate
         guard AudioDeviceCreateIOProcIDWithBlock(&player, device, nil, { _, input, _, output, _ in
             let outs = UnsafeMutableAudioBufferListPointer(output)
             for buffer in outs { if let bytes = buffer.mData { memset(bytes, 0, Int(buffer.mDataByteSize)) } }
-            guard let from = Self.place(UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))), let to = Self.place(outs) else { return }
+            guard let from = Self.place(UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)), after: microphones), let to = Self.place(outs) else { return }
             line.turn(from.place, to.place, frames: min(from.frames, to.frames))
         }) == noErr, let player else { return false }
-        return AudioDeviceStart(device, player) == noErr
+        return leaveOut(microphones, player) && AudioDeviceStart(device, player) == noErr
+    }
+    /// The headset's own microphones: they come before the tap in the list of inputs. Nobody needs them here, and a Bluetooth
+    /// headset would go over to the sound of a phone call. Their buffers come without data then.
+    private func leaveOut(_ microphones: Int, _ player: AudioDeviceIOProcID) -> Bool {
+        guard microphones > 0, let list = MemoryLayout<AudioHardwareIOProcStreamUsage>.offset(of: \.mStreamIsOn) else { return microphones == 0 }
+        let all = microphones + 1, size = list + all * MemoryLayout<UInt32>.size
+        let bytes = UnsafeMutableRawPointer.allocate(byteCount: max(size, MemoryLayout<AudioHardwareIOProcStreamUsage>.size), alignment: MemoryLayout<AudioHardwareIOProcStreamUsage>.alignment); defer { bytes.deallocate() }
+        let usage = bytes.assumingMemoryBound(to: AudioHardwareIOProcStreamUsage.self)
+        usage.pointee.mIOProc = unsafeBitCast(player, to: UnsafeMutableRawPointer.self); usage.pointee.mNumberStreams = UInt32(all)
+        for stream in 0..<all { bytes.storeBytes(of: stream < microphones ? 0 : 1, toByteOffset: list + stream * MemoryLayout<UInt32>.size, as: UInt32.self) }
+        var asked = AudioOutputs.address(kAudioDevicePropertyIOProcStreamUsage, kAudioObjectPropertyScopeInput)
+        return AudioObjectSetPropertyData(device, &asked, 0, nil, UInt32(size), bytes) == noErr
     }
     /// The first two channels, in one buffer or each in its own.
-    private static func place(_ buffers: UnsafeMutableAudioBufferListPointer) -> (place: DelayLine.Place, frames: Int)? {
-        guard let first = buffers.first, first.mNumberChannels > 0, let left = first.mData?.assumingMemoryBound(to: Float.self) else { return nil }
+    private static func place(_ buffers: UnsafeMutableAudioBufferListPointer, after skipped: Int = 0) -> (place: DelayLine.Place, frames: Int)? {
+        guard buffers.count > skipped else { return nil }
+        let first = buffers[skipped]
+        guard first.mNumberChannels > 0, let left = first.mData?.assumingMemoryBound(to: Float.self) else { return nil }
         let step = Int(first.mNumberChannels), frames = Int(first.mDataByteSize) / MemoryLayout<Float>.size / step
-        let right = step > 1 ? left + 1 : buffers.count > 1 && buffers[1].mNumberChannels == 1 ? buffers[1].mData?.assumingMemoryBound(to: Float.self) : nil
+        let right = step > 1 ? left + 1 : buffers.count > skipped + 1 && buffers[skipped + 1].mNumberChannels == 1 ? buffers[skipped + 1].mData?.assumingMemoryBound(to: Float.self) : nil
         return (DelayLine.Place(left: left, right: right, step: step), frames)
     }
 }
