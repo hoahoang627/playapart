@@ -62,14 +62,14 @@ final class SoundDelayer {
         case .hold, .listen:
             let holds = watch.holds
             Self.log.notice("holds: \(holds)")
-            if holds { line.play(true) }   // before the direct way ends, and after it is back
             guard mute(holds) else { Self.log.error("not muted"); stop(); return say(.failed) }
-            if !holds { line.play(false) }
+            line.play(holds)   // after the direct way has ended: nothing is heard twice
         case .quiet: Self.log.notice("quiet: let go"); end(); resting = true   // the looks go on
         case .stopped:
             let isThere = AudioOutputs.all().contains(output)   // headphones that were pulled out are no fault
             Self.log.error("the output stopped asking, there: \(isThere)"); stop()
             if isThere { say(.failed) }
+            return
         }
         if watch.nothingArrives != saidNothingArrives { saidNothingArrives = watch.nothingArrives; say(.nothingArrives(saidNothingArrives)) }
     }
@@ -104,7 +104,8 @@ final class SoundDelayer {
             kAudioAggregateDeviceNameKey: Self.name, kAudioAggregateDeviceUIDKey: Self.uidStart + UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceMainSubDeviceKey: output.uid,
             kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: output.uid]],
-            kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: about.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]]]
+            // The tap runs on the output's own clock. Correcting for drift would only recalculate the sound: without it, it is an exact copy.
+            kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: about.uuid.uuidString, kAudioSubTapDriftCompensationKey: false]]]
         let microphones = AudioOutputs.streams(output.id, kAudioObjectPropertyScopeInput)
         guard AudioHardwareCreateAggregateDevice(parts as CFDictionary, &device) == noErr,
               AudioOutputs.streams(device, kAudioObjectPropertyScopeInput) == microphones + 1, let rate = AudioOutputs.rate(device), rate > 0 else { return false }

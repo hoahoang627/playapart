@@ -91,10 +91,11 @@ public enum Texts {
     public static func delayPaused(_ pause: DelayPause, name: String?) -> String {
         switch pause {
         case .noPicture: return "Saved. It starts when there is a picture on the TV."
-        case .nothingArrives: return "Off for now: an app plays, but its sound doesn't reach PlayApart. Allow PlayApart in System Settings › Privacy & Security › Screen & System Audio Recording."
+        case .nothingArrives: return "Off for now: an app plays, but its sound doesn't reach PlayApart. If you hear it, allow PlayApart in System Settings › Privacy & Security › Screen & System Audio Recording."
         case .call(let id): return "Off for now: \(name ?? id) is using the microphone, and nobody can talk with a delay."
         }
     }
+    public static let delayGetsNothing = "The sound isn't delayed: it doesn't reach PlayApart. Settings say more"   // a menu line: short
     public static let delayNotStarted = "The sound couldn't be held back, so it plays directly. Move the slider to try once more"
     public static let noApps = "No app to show"
     static let bracket = " ("

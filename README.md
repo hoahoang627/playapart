@@ -104,6 +104,12 @@ Started from Terminal, these use Terminal's permission, not PlayApart's own. Thi
 ./test-permission.sh
 ```
 
+This one plays noise too quiet to hear, holds it back with PlayApart's own code and compares both, sample by sample:
+
+```sh
+./test-delay.sh "MacBook Air Speakers"
+```
+
 Tried with real devices: moving the sound both ways, reconnecting the TV, the TV as a second screen, a PowerPoint slide show with the notes on the Mac, and restarting a stuck AirPlay. Tried with [UxPlay](https://github.com/FDH2/UxPlay) as the TV: only sound, and one app. It is a handy stand-in: `uxplay -n TestTV -vs fakesink -as 0` accepts a picture without showing it. Not yet tried: the admin helper, and a dropped picture that comes back by itself.
 
 ## Contribute

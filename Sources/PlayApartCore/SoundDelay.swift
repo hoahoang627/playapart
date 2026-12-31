@@ -68,12 +68,13 @@ public struct DelayWatch {
 /// The line in which the sound waits. Two threads know it: the output's own moves the sound, and may neither wait nor allocate;
 /// the other one only sets "wanted" and "plays" and reads the marks, one word each. Whoever made it frees it, after the output has stopped.
 public struct DelayLine {
-    struct State { var written = 0, used = 0, wanted = 0, fade = 0; var turns = 0, heard = 0, plays = 0 }
+    struct State { var written = 0, used = 0, wanted = 0, fade = 0; var turns = 0, heard = 0, plays = 0, since = DelayLine.never }
     /// Where a turn's sound comes from or goes to: right is nil for one channel; "step" is the distance between two samples.
     public struct Place {
         let left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>?, step: Int
         public init(left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>?, step: Int) { self.left = left; self.right = right; self.step = step }
     }
+    static let never = Int.max
     static let fadeFrames = 2048, spareSeconds = 1.0   // a turn is far shorter
     private static let channels = 2
     private let size: Int, rate: Double, samples: UnsafeMutablePointer<Float>, state: UnsafeMutablePointer<State>
@@ -86,7 +87,8 @@ public struct DelayLine {
     }
     public func free() { samples.deallocate(); state.deallocate() }
     public func set(_ seconds: Double) { state.pointee.wanted = Int(min(max(seconds, 0), DelayLimit.mostSeconds) * rate) }
-    /// Whether the held-back sound is given out. Until then it is only taken in, and the output gets silence.
+    /// Whether the held-back sound is given out. Until then it is only taken in, and the output gets silence. What came in before
+    /// is never given out: the person has heard it directly.
     public func play(_ on: Bool) { state.pointee.plays = on ? 1 : 0 }
     public var turns: Int { state.pointee.turns }   // how often the output asked
     public var heard: Int { state.pointee.heard }   // in how many of them something could be heard
@@ -94,6 +96,7 @@ public struct DelayLine {
     /// Takes this turn's sound in and gives out what came in "wanted" earlier. A new delay fades in: a jump would crackle.
     public func turn(_ from: Place, _ to: Place, frames: Int) {
         var loud = false
+        if state.pointee.plays == 0 { state.pointee.since = Self.never } else if state.pointee.since == Self.never { state.pointee.since = state.pointee.written }
         for frame in 0..<frames {
             let place = (state.pointee.written + frame) % size * Self.channels, left = from.left[frame * from.step], right = from.right?[frame * from.step] ?? left
             samples[place] = left; samples[place + 1] = right
@@ -115,5 +118,5 @@ public struct DelayLine {
         state.pointee.written += frames; state.pointee.turns += 1
         if loud { state.pointee.heard += 1 }
     }
-    private func sample(_ frame: Int, _ channel: Int) -> Float { frame < 0 ? 0 : samples[frame % size * Self.channels + channel] }
+    private func sample(_ frame: Int, _ channel: Int) -> Float { frame < state.pointee.since || frame < 0 ? 0 : samples[frame % size * Self.channels + channel] }
 }

@@ -118,7 +118,9 @@ final class DelayLineTests: XCTestCase {
         line = DelayLine(rate: rate, seconds: 0); XCTAssertEqual(pass([click, click]).left, [0, 0]); XCTAssertEqual(line.heard, 1)
         line.play(true); XCTAssertEqual(pass([click]).left, [click])
         line.free(); line = DelayLine(rate: rate, seconds: half); _ = pass([click] + silence(half / 2)); line.play(true)
-        XCTAssertEqual(pass(silence(half)).left.firstIndex(of: click), Int(rate * half) - Int(rate * half / 2) - 1, "what was heard before comes at its time")
+        let out = pass([quietly] + silence(1)).left
+        XCTAssertNil(out.firstIndex(of: click), "heard directly before: not twice"); XCTAssertEqual(out.firstIndex(of: quietly), Int(rate * half))
+        line.play(false); _ = pass([click]); line.play(true); XCTAssertNil(pass(silence(1)).left.firstIndex { $0 != 0 }, "nor after a while of listening")
     }
     func testItSaysWhetherSoundArrives() {
         line = DelayLine(rate: rate, seconds: half); line.play(true); _ = pass(silence(1)); XCTAssertEqual(line.heard, 0); XCTAssertGreaterThan(line.turns, 0)

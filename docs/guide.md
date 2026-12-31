@@ -154,9 +154,11 @@ PlayApart remembers the delay for each output, and the menu shows it, for exampl
 - for AirPlay speakers and phones, and for the TV itself: most apps wait for those by themselves
 - for outputs with more than two channels
 
+So far this has been tried with the Mac's own speakers only. If something is wrong with your headphones, move the slider back to 0 and [tell us](https://github.com/hoahoang627/playapart/issues).
+
 PlayApart listens first and takes the sound over only when it really arrives. If macOS doesn't allow it, you hear the sound as before, without a delay.
 
-It needs macOS 14.2 or later. After a minute of silence PlayApart lets the output go, so that the Mac can sleep. The first moment of the next sound can then come undelayed, and once more at its right time.
+It needs macOS 14.2 or later. After a minute of silence PlayApart lets the output go, so that the Mac can sleep. The first moment of the next sound can then come undelayed, followed by a short gap.
 
 ## It keeps them connected
 
@@ -210,7 +212,7 @@ Don't change the receiver app's settings while it is playing: that can leave the
 | The icon isn't there | In full screen, move the pointer to the top of the screen. When there is no room beside the camera, macOS hides icons: click the double arrow **«** in the menu bar to see them. To keep PlayApart in sight, hold Command and drag its icon to the right. |
 | The sound is a little early or late | With headphones, Bluetooth or the Mac's speakers: move [Sound delay](#headphones-sound-and-picture-together). With an AirPlay speaker or phone, PlayApart can't correct it; some receiver apps have their own setting for that. |
 | The sound delay does nothing | Look at the text under the slider: it says why, for example because an app is using the microphone. |
-| "An app plays, but its sound doesn't reach PlayApart" | Allow PlayApart in System Settings › Privacy & Security › **Screen & System Audio Recording**. |
+| "An app plays, but its sound doesn't reach PlayApart" | If you hear it, allow PlayApart in System Settings › Privacy & Security › **Screen & System Audio Recording**. |
 
 Still wrong? [Open an issue](https://github.com/hoahoang627/playapart/issues) and say which macOS version and devices you have.
 
