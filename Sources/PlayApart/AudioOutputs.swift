@@ -32,8 +32,9 @@ enum AudioOutputs {
         var asked = address(kAudioDevicePropertyNominalSampleRate), value = 0.0, size = UInt32(MemoryLayout<Double>.size)
         return AudioObjectGetPropertyData(id, &asked, 0, nil, &size, &value) == noErr ? value : nil
     }
-    /// How many channels it plays.
+    /// How many channels it plays; 0 when they are in several streams: the delay can take only one.
     static func channels(_ id: AudioObjectID) -> Int {
+        guard streams(id, kAudioObjectPropertyScopeOutput) == 1 else { return 0 }
         var asked = address(kAudioDevicePropertyStreamConfiguration, kAudioObjectPropertyScopeOutput), size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(id, &asked, 0, nil, &size) == noErr, size > 0 else { return 0 }
         let bytes = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment); defer { bytes.deallocate() }

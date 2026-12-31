@@ -20,6 +20,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var output: Output?     // where the sound goes now
     @Published private(set) var delayOffer = DelayOffer.nothing
     @Published private(set) var delay = 0.0
+    @Published private(set) var delayPause: DelayPause?
     @Published var delayTrouble: String?
     @Published private var nearby: Set<String> = []
     private static let permissionPause = 1.0        // s between looks at the permission while the window is open
@@ -33,6 +34,15 @@ final class SettingsModel: ObservableObject {
     private func lookAtOutput() {
         let now = AudioOutputs.all().first { $0.id == AudioOutputs.currentID() }, offer = PlayApartCore.delayOffer(now, channels: now.map { AudioOutputs.channels($0.id) } ?? 0), saved = Settings.delay(for: now)
         if now != output { output = now }; if offer != delayOffer { delayOffer = offer }; if saved != delay { delay = saved }
+        let hasPicture = AudioOutputs.all().contains { $0.name == Settings.choice?.screen && $0.uid.hasSuffix(UIDEnding.screen) }
+        let pause = PlayApartCore.delayPause(saved: saved, offer: offer, hasPicture: hasPicture, recording: AudioProcesses.recording()); if pause != delayPause { delayPause = pause }
+    }
+    var delayWords: String {
+        if let delayTrouble { return delayTrouble }
+        guard let delayPause else { return Texts.delayExplained(delayOffer, isPossible: SoundDelayer.isPossible) }
+        var name: String?
+        if case .call(let id) = delayPause { name = NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.localizedName }
+        return Texts.delayPaused(delayPause, name: name)
     }
     var canDelay: Bool { if case .offered = delayOffer { return SoundDelayer.isPossible } else { return false } }
     func setDelay(_ place: Double) {
@@ -94,7 +104,7 @@ struct SettingsView: View {
                     Text(Texts.delay(model.delay)).monospacedDigit().frame(width: Self.secondsWidth, alignment: .trailing)
                 }.disabled(!model.canDelay)
             } footer: {
-                explanation(model.delayTrouble ?? Texts.delayExplained(model.delayOffer, isPossible: SoundDelayer.isPossible))
+                explanation(model.delayWords)
             }
             Section {
                 Toggle(Texts.keepLabel, isOn: Binding(get: { model.keepsConnected }, set: model.keepConnected))

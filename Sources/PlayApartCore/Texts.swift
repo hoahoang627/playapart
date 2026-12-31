@@ -87,7 +87,14 @@ public enum Texts {
         case .nothing: return "The Mac has no sound output now."
         }
     }
-    public static let delayNotHeard = "No sound arrived to be held back, so it plays directly again. Allow PlayApart in System Settings › Privacy & Security › Screen & System Audio Recording, then move the slider again"
+    /// Under the slider, in place of the explanation. "name": what the person calls the app.
+    public static func delayPaused(_ pause: DelayPause, name: String?) -> String {
+        switch pause {
+        case .noPicture: return "Saved. It starts when there is a picture on the TV."
+        case .call(let id): return "Off for now: \(name ?? id) is using the microphone, and nobody can talk with a delay."
+        }
+    }
+    public static let delayNotHeard = "No sound arrived to be held back, so it plays directly again. Allow PlayApart in System Settings › Privacy & Security › Screen & System Audio Recording, then move the slider once more"
     public static let delayNotStarted = "The sound couldn't be held back, so it plays directly again. Move the slider to try once more"
     public static let noApps = "No app to show"
     static let bracket = " ("

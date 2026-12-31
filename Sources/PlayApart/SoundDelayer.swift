@@ -9,12 +9,12 @@ import os
 final class SoundDelayer {
     enum Trouble { case nothingHeard, notStarted }
     static let name = "PlayApart delay", uidStart = Helper.app + ".delay."   // its own device in macOS's list: no output to choose
-    private static let lookSeconds = 1.0, inputStreams = 1
+    private static let lookSeconds = 1.0, stopSeconds = 2.0, inputStreams = 1
     private static let log = Logger(subsystem: Helper.app, category: "delay")
     private let queue = DispatchQueue(label: "playapart.delay")   // macOS can take seconds to start an output
     private let inTrouble: (Trouble) -> Void
     // On that queue only:
-    private var output: Output?, seconds = 0.0, resting = false, wasHeard = false
+    private var output: Output?, seconds = 0.0, resting = false
     private var tap = AudioObjectID(kAudioObjectUnknown), device = AudioObjectID(kAudioObjectUnknown), player: AudioDeviceIOProcID?
     private var line: DelayLine?, watch = DelayWatch(at: Date(), wasHeard: false), looks: DispatchSourceTimer?, turns = 0, heard = 0, rate = 0.0
 
@@ -33,14 +33,18 @@ final class SoundDelayer {
             play()
         }
     }
-    /// Before PlayApart ends or the Mac sleeps.
-    func stopNow() { queue.sync(execute: stop) }
+    /// Before PlayApart ends or the Mac sleeps. It waits a little only: macOS's question can still be open.
+    func stopNow() {
+        let stopped = DispatchSemaphore(value: 0)
+        queue.async { self.stop(); stopped.signal() }
+        _ = stopped.wait(timeout: .now() + Self.stopSeconds)
+    }
 
     @available(macOS 14.2, *) private func play() {
         guard let output else { return }
         guard start(output) else { stop(); Self.log.error("not started"); DispatchQueue.main.async { self.inTrouble(.notStarted) }; return }
         Self.log.notice("on: \(self.seconds, format: .fixed(precision: 2), privacy: .public) s")
-        watch = DelayWatch(at: Date(), wasHeard: wasHeard); turns = 0; heard = 0
+        watch = DelayWatch(at: Date(), wasHeard: Settings.wasHeard); turns = 0; heard = 0
         let looks = DispatchSource.makeTimerSource(queue: queue)
         looks.schedule(deadline: .now() + Self.lookSeconds, repeating: Self.lookSeconds); looks.setEventHandler { [weak self] in self?.look() }
         looks.resume(); self.looks = looks
@@ -52,12 +56,16 @@ final class SoundDelayer {
         guard let line else { return }
         if let now = AudioOutputs.rate(device), now != rate { end(); looks?.cancel(); return play() }   // the line counts samples
         let isHeard = line.heard != heard, isAsked = line.turns != turns
-        heard = line.heard; turns = line.turns; wasHeard = wasHeard || isHeard
+        heard = line.heard; turns = line.turns
+        if isHeard, !Settings.wasHeard { Settings.wasHeard = true }
         switch watch.see(othersPlay: plays, heard: isHeard, asked: isAsked, at: Date()) {
         case .fine: break
         case .quiet: Self.log.notice("quiet: let go"); end(); resting = true   // the looks go on
         case .nothingHeard: Self.log.error("nothing heard"); stop(); DispatchQueue.main.async { self.inTrouble(.nothingHeard) }
-        case .stopped: Self.log.error("the output stopped asking"); stop(); DispatchQueue.main.async { self.inTrouble(.notStarted) }
+        case .stopped:
+            let isThere = AudioOutputs.all().contains(output)   // headphones that were pulled out are no fault
+            Self.log.error("the output stopped asking, there: \(isThere)"); stop()
+            if isThere { DispatchQueue.main.async { self.inTrouble(.notStarted) } }
         }
     }
     private func stop() {

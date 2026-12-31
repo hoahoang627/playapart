@@ -18,7 +18,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var keeper = Keeper(), lid = LidWatch(), checks: Timer?, asking = false
     private var choices = 0   // the person's; a newer one ends a repair that is still waiting
     private lazy var delayer = SoundDelayer { [weak self] in self?.delayFailed($0) }
-    private var delay = 0.0, delayFailedAt: Double?, delayLooks: Timer?   // the delay that is on; the one that didn't work, until the person moves the slider
+    private var delay = 0.0, delayFailedAt: (uid: String, seconds: Double)?, delayLooks: Timer?, sleeps = false   // the delay that is on; the one that didn't work, until the person moves the slider
+    private var delayNote: String?
     private static let delayLookSeconds = 1.0    // for a call that begins, and a slider that moves
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
@@ -31,7 +32,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let menu = NSMenu(); menu.delegate = self; menu.autoenablesItems = false
         item.menu = menu
         checks = Timer.scheduledTimer(withTimeInterval: Self.checkSeconds, repeats: true) { [weak self] _ in self?.checkSpeaker() }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.keeper.forget(); self?.setDelay(0, nil); self?.delayer.stopNow() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.keeper.forget(); self?.sleeps = true; self?.setDelay(0, nil); self?.delayer.stopNow() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.sleeps = false }
         delayLooks = Timer.scheduledTimer(withTimeInterval: Self.delayLookSeconds, repeats: true) { [weak self] _ in self?.lookAtDelay() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.screensChanged() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.screensChanged() }
@@ -51,21 +53,21 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     /// The rules are in SoundDelay. Costs nothing without a picture on the TV.
     private func lookAtDelay() {
-        guard SoundDelayer.isPossible, let now = situation, now.screen != nil || delay > 0 else { return }
+        guard SoundDelayer.isPossible, !sleeps, let now = situation, now.screen != nil || delay > 0 else { return }
         let output = now.current, saved = Settings.delay(for: output), stepsRun = working
         guard saved > 0 || delay > 0 else { return }
-        if saved != delayFailedAt { delayFailedAt = nil }
+        if let failed = delayFailedAt, failed != (output?.uid ?? "", saved) { delayFailedAt = nil }
         guard delayFailedAt == nil else { return }
         reader.async {
             let wanted = delayNow(saved: saved, offer: delayOffer(output, channels: output.map { AudioOutputs.channels($0.id) } ?? 0), hasPicture: now.screen != nil, stepsRun: stepsRun, recording: AudioProcesses.recording())
-            DispatchQueue.main.async { if stepsRun == self.working, self.situation?.current == output { self.setDelay(wanted, output) } }
+            DispatchQueue.main.async { if stepsRun == self.working, !self.sleeps, self.situation?.current == output { self.setDelay(wanted, output) } }
         }
     }
     private func setDelay(_ seconds: Double, _ output: Output?) { delay = seconds; delayer.apply(seconds, to: output) }
     private func delayFailed(_ trouble: SoundDelayer.Trouble) {
-        delayFailedAt = Settings.delay(for: situation?.current); delay = 0
-        settings.delayFailed(trouble == .nothingHeard ? Texts.delayNotHeard : Texts.delayNotStarted)
-        settings.show()
+        delayFailedAt = situation?.current.map { ($0.uid, Settings.delay(for: $0)) }; delay = 0
+        let why = trouble == .nothingHeard ? Texts.delayNotHeard : Texts.delayNotStarted
+        settings.delayFailed(why); delayNote = why   // in the menu and under the slider: no window jumps up in front of a film
     }
 
     private func screensChanged() {
@@ -140,6 +142,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
             menu.addItem(.sectionHeader(title: Texts.playOn))
             soundLines(now, shows: shows, delay: delay).forEach { add(menu, $0) }
+            if let delayNote, delayFailedAt != nil { add(menu, delayNote, nil) }
         } else {
             add(menu, Texts.chooseBoth, nil)
         }

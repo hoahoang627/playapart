@@ -25,6 +25,12 @@ final class DelayRuleTests: XCTestCase {
         XCTAssertEqual(now(recording: [Helper.app]), half, "PlayApart listens to hold the sound back: it went on and off each second")
         XCTAssertEqual(now(recording: [""]), half, "a tool without a name")
     }
+    func testThePersonIsToldWhyItIsOff() {
+        func pause(_ saved: Double = half, _ offer: DelayOffer? = nil, hasPicture: Bool = true, recording: [String] = []) -> DelayPause? { delayPause(saved: saved, offer: offer ?? offered, hasPicture: hasPicture, recording: recording) }
+        XCTAssertNil(pause()); XCTAssertNil(pause(0, hasPicture: false), "nothing is chosen"); XCTAssertNil(pause(half, .screen, hasPicture: false), "the slider says it already")
+        XCTAssertEqual(pause(hasPicture: false), .noPicture); XCTAssertEqual(pause(recording: [macOSItself, chat]), .call(chat)); XCTAssertNil(pause(recording: [macOSItself, Helper.app]))
+        for call in [[], [chat], [Helper.app]] { XCTAssertEqual(pause(recording: call) == nil, now(recording: call) > 0, "what is said is what happens") }
+    }
     func testNotForOtherOutputsAndWithinItsLimits() {
         for offer in [DelayOffer.airPlay(speaker.name), .screen, .tooManyChannels(headphones.name), .nothing] { XCTAssertEqual(now(half, offer), 0) }
         XCTAssertEqual(now(-half), 0); XCTAssertEqual(now(DelayLimit.mostSeconds + half), DelayLimit.mostSeconds); XCTAssertEqual(now(0), 0)
@@ -41,7 +47,7 @@ final class DelayWatchTests: XCTestCase {
     }
     func testAPausedFilmIsNoRefusal() {
         XCTAssertEqual(see(play: false, heard: false, after: DelayLimit.silentSeconds + 1), .fine, "nobody plays")
-        XCTAssertEqual(see(after: 10), .fine); XCTAssertEqual(see(heard: false, after: 10 + 2 * DelayLimit.silentSeconds), .fine, "sound has arrived before")
+        XCTAssertEqual(see(after: 30), .fine); XCTAssertEqual(see(heard: false, after: 30 + 2 * DelayLimit.silentSeconds), .fine, "sound has arrived before")
         watch = DelayWatch(at: start, wasHeard: true); _ = see(heard: false, after: 1); XCTAssertEqual(see(heard: false, after: 1 + DelayLimit.silentSeconds), .fine)
     }
     func testTheOutputIsLetGoAfterAWhile() {

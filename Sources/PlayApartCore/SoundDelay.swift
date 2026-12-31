@@ -5,7 +5,7 @@ public enum DelayLimit {
     public static let mostSeconds = 5.0, stepSeconds = 0.05
     public static let channels = 1...2        // a tap mixes more down to two
     public static let quietSeconds = 60.0     // nothing plays: the output is let go, so that the Mac can sleep
-    public static let silentSeconds = 8.0     // an app plays and nothing arrives: macOS refused, or there is another fault
+    public static let silentSeconds = 20.0    // an app plays and nothing has ever arrived: macOS refused, or its question is still open
     public static let mostMissedLooks = 2     // the output doesn't ask for sound any more
     /// The step nearest to where the slider is.
     public static func nearest(_ seconds: Double) -> Double { min(max((seconds / stepSeconds).rounded() * stepSeconds, 0), mostSeconds) }
@@ -14,6 +14,14 @@ public enum DelayLimit {
 /// Whether the sound of an output can be held back, and if not, why.
 public enum DelayOffer: Equatable {
     case offered(String), airPlay(String), screen, tooManyChannels(String), nothing
+}
+/// Why a saved delay is off now, when the person could wonder.
+public func delayPause(saved: Double, offer: DelayOffer, hasPicture: Bool, recording: [String]) -> DelayPause? {
+    guard case .offered = offer, saved > 0 else { return nil }
+    if !hasPicture { return .noPicture }
+    return recording.first(where: isCall).map(DelayPause.call)
+}
+public enum DelayPause: Equatable { case noPicture, call(String)   // the app's bundle id
 }
 public func delayOffer(_ output: Output?, channels: Int) -> DelayOffer {
     guard let output else { return .nothing }
