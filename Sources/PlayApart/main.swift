@@ -2,7 +2,7 @@
 import AppKit
 import PlayApartCore
 
-enum Option { static let status = "--status", look = "--look", devices = "--devices", apps = "--apps", permission = "--permission", go = "--go", choose = "--choose", login = "--login", helper = "--helper", restart = "--restart-airplay", power = "--tv-power", drawSettings = "--draw-settings", prefix = "--" }
+enum Option { static let status = "--status", look = "--look", devices = "--devices", apps = "--apps", permission = "--permission", go = "--go", choose = "--choose", login = "--login", helper = "--helper", restart = "--restart-airplay", power = "--tv-power", delay = "--delay", drawSettings = "--draw-settings", prefix = "--" }
 enum Switch { static let on = "on", off = "off" }
 enum ExitCode { static let done: Int32 = 0, failed: Int32 = 1, usage: Int32 = 2 }
 func show(_ now: Situation) {
@@ -13,7 +13,7 @@ func show(_ now: Situation) {
     print(Texts.playOn); show(soundLines(now, shows: shows))
 }
 func show(_ lines: [Line]) { lines.forEach { print(($0.isOn ? "✓ " : "  ") + $0.title) } }
-let usage = "PlayApart [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.apps) | \(Option.permission) | \(Option.go) \(Target.tv) \(Target.pictures.keys.sorted().joined(separator: "|")) [<app>] | \(Option.go) \(Target.sound) <output> | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power)]"
+let usage = "PlayApart [\(Option.status) | \(Option.look) | \(Option.devices) | \(Option.apps) | \(Option.permission) | \(Option.go) \(Target.tv) \(Target.pictures.keys.sorted().joined(separator: "|")) [<app>] | \(Option.go) \(Target.sound) <output> | \(Option.choose) <sound device> <picture device or \(Target.none)> | \(Option.login) \(Switch.on) | \(Option.login) \(Switch.off) | \(Option.helper) [\(Switch.on) | \(Switch.off)] | \(Option.restart) | \(Option.power) | \(Option.delay) [<seconds>]]"
 let searchSeconds = 3.0   // devices at home answered within 1 s
 let arguments = Array(CommandLine.arguments.dropFirst()), values = Array(arguments.dropFirst())
 
@@ -54,6 +54,11 @@ case Option.helper where values.isEmpty || values == [Switch.on] || values == [S
 case Option.restart: let result = AirPlayReset.restart(); print(Texts.note(result)); exit(result == .restarted ? ExitCode.done : ExitCode.failed)
 case Option.power:
     let isOn = chosen().choice.screen.flatMap(ScreenPower.isOn); print(isOn.map { $0 ? Switch.on : Switch.off } ?? "unknown"); exit(isOn == nil ? ExitCode.failed : ExitCode.done)
+case Option.delay where values.count <= 1:   // for the output that plays now; the menu bar's copy does it
+    let now = AudioOutputs.all().first { $0.id == AudioOutputs.currentID() }, offer = delayOffer(now, channels: now.map { AudioOutputs.channels($0.id) } ?? 0)
+    if let word = values.first { guard let seconds = Double(word), let now, case .offered = offer else { print(Texts.delayExplained(offer, isPossible: SoundDelayer.isPossible)); exit(ExitCode.failed) }; Settings.setDelay(seconds, for: now) }
+    print("\(now?.name ?? "-"): \(Texts.delay(Settings.delay(for: now))), \(offer)")
+    print("plays: \(now.map(AudioProcesses.play) ?? false), listens: \(AudioProcesses.recording()), a call: \(AudioProcesses.recording().contains(where: isCall))"); exit(ExitCode.done)
 #if DEBUG
 case Option.drawSettings where values.count == 1:   // a picture of the Settings window, without showing it
     _ = NSApplication.shared

@@ -47,6 +47,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>LSMinimumSystemVersion</key><string>$OLDEST_MACOS</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>PlayApart looks for the AirPlay devices you can send sound and picture to.</string>
+<key>NSAudioCaptureUsageDescription</key><string>PlayApart holds the sound back until it matches the picture on your TV. It keeps and sends nothing.</string>
 <key>NSBonjourServices</key><array><string>_airplay._tcp</string><string>_raop._tcp</string></array>
 </dict></plist>
 PLIST

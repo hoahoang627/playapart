@@ -237,8 +237,9 @@ public func appLines(_ now: Situation, shows: Showing, apps: [OpenApp], there: O
 }
 /// Where the sound goes: the speaker, also while it isn't connected, the screen while it shows something, then the Mac's
 /// other outputs. One with the speaker's name is the same device connected in another way.
-public func soundLines(_ now: Situation, shows: Showing) -> [Line] {
-    func line(_ sound: Sound, _ title: String) -> Line { Line(title: title, goal: goal(sound: sound, now, shows: shows), isOn: now.sound == sound) }
+/// "delay": how much later the output that plays now does so.
+public func soundLines(_ now: Situation, shows: Showing, delay: Double = 0) -> [Line] {
+    func line(_ sound: Sound, _ title: String) -> Line { Line(title: title + (now.sound == sound ? Texts.later(delay) : ""), goal: goal(sound: sound, now, shows: shows), isOn: now.sound == sound) }
     return [line(.speaker, now.choice.speaker + (now.speaker == nil && now.screen != nil ? Texts.meanwhile(shows) : ""))] + (now.screen.map { [line(.screen, $0.name)] } ?? [])
         + now.others.map { line(.output(uid: $0.uid, name: $0.name), $0.name == now.choice.speaker ? Texts.notByAirPlay($0.name) : $0.name) }
 }

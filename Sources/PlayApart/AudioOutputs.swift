@@ -4,31 +4,48 @@ import Foundation
 import PlayApartCore
 
 enum AudioOutputs {
-    private static let system = AudioObjectID(kAudioObjectSystemObject)
+    static let system = AudioObjectID(kAudioObjectSystemObject)
     private static let probeSeconds = 5.0   // an AirPlay output can start late; 1 to 2 s seen
 
-    private static func address(_ selector: AudioObjectPropertySelector,
+    static func address(_ selector: AudioObjectPropertySelector,
                                 _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
     }
-    private static func text(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String {
+    static func text(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String {
         var where_ = address(selector), value: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         guard AudioObjectGetPropertyData(id, &where_, 0, nil, &size, &value) == noErr, let value else { return "" }
         return value.takeRetainedValue() as String
     }
-    private static func hasOutput(_ id: AudioObjectID) -> Bool {
-        var streams = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput), size: UInt32 = 0
-        return AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &size) == noErr && size > 0
+    static func ids(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> [AudioObjectID] {
+        var list = address(selector, scope), size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &list, 0, nil, &size) == noErr else { return [] }
+        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(id, &list, 0, nil, &size, &ids) == noErr else { return [] }
+        return Array(ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
+    }
+    static func isOn(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) -> Bool {
+        var asked = address(selector), value: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(id, &asked, 0, nil, &size, &value) == noErr && value != 0
+    }
+    static func streams(_ id: AudioObjectID, _ scope: AudioObjectPropertyScope) -> Int { ids(id, kAudioDevicePropertyStreams, scope).count }
+    static func rate(_ id: AudioObjectID) -> Double? {
+        var asked = address(kAudioDevicePropertyNominalSampleRate), value = 0.0, size = UInt32(MemoryLayout<Double>.size)
+        return AudioObjectGetPropertyData(id, &asked, 0, nil, &size, &value) == noErr ? value : nil
+    }
+    /// How many channels it plays.
+    static func channels(_ id: AudioObjectID) -> Int {
+        var asked = address(kAudioDevicePropertyStreamConfiguration, kAudioObjectPropertyScopeOutput), size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &asked, 0, nil, &size) == noErr, size > 0 else { return 0 }
+        let bytes = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment); defer { bytes.deallocate() }
+        guard AudioObjectGetPropertyData(id, &asked, 0, nil, &size, bytes) == noErr else { return 0 }
+        return UnsafeMutableAudioBufferListPointer(bytes.assumingMemoryBound(to: AudioBufferList.self)).reduce(0) { $0 + Int($1.mNumberChannels) }
     }
 
+    /// Without PlayApart's own device for the delayed sound: nobody can choose it.
     static func all() -> [Output] {
-        var devices = address(kAudioHardwarePropertyDevices), size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(system, &devices, 0, nil, &size) == noErr else { return [] }
-        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(system, &devices, 0, nil, &size, &ids) == noErr else { return [] }
-        return ids.prefix(Int(size) / MemoryLayout<AudioObjectID>.size).filter(hasOutput).map {
+        ids(system, kAudioHardwarePropertyDevices).filter { streams($0, kAudioObjectPropertyScopeOutput) > 0 }.map {
             Output(id: $0, name: text($0, kAudioObjectPropertyName), uid: text($0, kAudioDevicePropertyDeviceUID), canBeChosen: canBeChosen($0))
-        }
+        }.filter { !$0.uid.hasPrefix(SoundDelayer.uidStart) }
     }
     private static func canBeChosen(_ id: AudioObjectID) -> Bool {
         var can = address(kAudioDevicePropertyDeviceCanBeDefaultDevice, kAudioObjectPropertyScopeOutput), value: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)

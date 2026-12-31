@@ -17,6 +17,10 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var restarting = false
     @Published var connecting = false               // the menu's steps are running
     @Published private(set) var restartNote: String?
+    @Published private(set) var output: Output?     // where the sound goes now
+    @Published private(set) var delayOffer = DelayOffer.nothing
+    @Published private(set) var delay = 0.0
+    @Published var delayTrouble: String?
     @Published private var nearby: Set<String> = []
     private static let permissionPause = 1.0        // s between looks at the permission while the window is open
     private let devices = NearbyDevices()
@@ -26,13 +30,25 @@ final class SettingsModel: ObservableObject {
 
     init(changed: @escaping () -> Void) { self.changed = changed }
 
+    private func lookAtOutput() {
+        let now = AudioOutputs.all().first { $0.id == AudioOutputs.currentID() }, offer = PlayApartCore.delayOffer(now, channels: now.map { AudioOutputs.channels($0.id) } ?? 0), saved = Settings.delay(for: now)
+        if now != output { output = now }; if offer != delayOffer { delayOffer = offer }; if saved != delay { delay = saved }
+    }
+    var canDelay: Bool { if case .offered = delayOffer { return SoundDelayer.isPossible } else { return false } }
+    func setDelay(_ place: Double) {
+        let seconds = DelayLimit.nearest(place)
+        guard let output, seconds != delay else { return }
+        delay = seconds; delayTrouble = nil; Settings.setDelay(seconds, for: output); changed()
+    }
     func opened() {
+        lookAtOutput()
         opensAtLogin = LoginItem.isOn; loginRefused = false; restartNote = nil
         devices.start { [weak self] in self?.nearby = $0 }
         permitted = Permission.isGiven; helperAllowed = AdminHelper.isAllowed
         permissionTimer?.invalidate()
         permissionTimer = Timer.scheduledTimer(withTimeInterval: Self.permissionPause, repeats: true) { [weak self] _ in
             guard let self else { return }
+            self.lookAtOutput()
             let helper = AdminHelper.isAllowed; if helper != self.helperAllowed { self.helperAllowed = helper }
             let now = Permission.isGiven
             if now != self.permitted { self.permitted = now; if now { self.changed() } }
@@ -53,7 +69,7 @@ final class SettingsModel: ObservableObject {
 }
 
 struct SettingsView: View {
-    private static let width = 480.0
+    private static let width = 480.0, secondsWidth = 52.0
     @ObservedObject var model: SettingsModel
 
     var body: some View {
@@ -71,6 +87,14 @@ struct SettingsView: View {
                 }
             } footer: {
                 explanation(Texts.permission(given: model.permitted, asked: model.permissionProgress.asked, route: Permission.route))
+            }
+            Section {
+                LabeledContent(Texts.delayLabel) {
+                    Slider(value: Binding(get: { model.delay }, set: model.setDelay), in: 0...DelayLimit.mostSeconds).labelsHidden().accessibilityLabel(Texts.delayLabel)
+                    Text(Texts.delay(model.delay)).monospacedDigit().frame(width: Self.secondsWidth, alignment: .trailing)
+                }.disabled(!model.canDelay)
+            } footer: {
+                explanation(model.delayTrouble ?? Texts.delayExplained(model.delayOffer, isPossible: SoundDelayer.isPossible))
             }
             Section {
                 Toggle(Texts.keepLabel, isOn: Binding(get: { model.keepsConnected }, set: model.keepConnected))
@@ -128,6 +152,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     init(changed: @escaping () -> Void) { model = SettingsModel(changed: changed) }
     var isRestarting: Bool { model.restarting }
     func connecting(_ now: Bool) { model.connecting = now }
+    func delayFailed(_ why: String) { model.delayTrouble = why }
     func windowWillClose(_ notification: Notification) { model.closed() }
     func askPermission() { show(); model.askPermission(pressed: false) }
     func show() {

@@ -17,6 +17,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var outcome = Outcome.done
     private var keeper = Keeper(), lid = LidWatch(), checks: Timer?, asking = false
     private var choices = 0   // the person's; a newer one ends a repair that is still waiting
+    private lazy var delayer = SoundDelayer { [weak self] in self?.delayFailed($0) }
+    private var delay = 0.0, delayFailedAt: Double?, delayLooks: Timer?   // the delay that is on; the one that didn't work, until the person moves the slider
+    private static let delayLookSeconds = 1.0    // for a call that begins, and a slider that moves
     private static let checkSeconds = 120.0      // between two looks at a speaker nothing plays to
     private static let switchOffSeconds = 10.0   // for a TV that is being switched off to say so
     private static let log = Logger(subsystem: "com.hoahoang.soundsplit", category: "menu")   // no names in it
@@ -28,7 +31,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let menu = NSMenu(); menu.delegate = self; menu.autoenablesItems = false
         item.menu = menu
         checks = Timer.scheduledTimer(withTimeInterval: Self.checkSeconds, repeats: true) { [weak self] _ in self?.checkSpeaker() }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.keeper.forget() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.keeper.forget(); self?.setDelay(0, nil); self?.delayer.stopNow() }
+        delayLooks = Timer.scheduledTimer(withTimeInterval: Self.delayLookSeconds, repeats: true) { [weak self] _ in self?.lookAtDelay() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.screensChanged() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.screensChanged() }
         lookAtScreens()
@@ -43,6 +47,25 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             let now = director.now, personAtControls = now.screen == nil && Permission.isGiven && ControlCenter.isOpen
             DispatchQueue.main.async { self.situation = now; self.showIcon(); self.keep(now, personAtControls) }
         }
+    }
+
+    /// The rules are in SoundDelay. Costs nothing without a picture on the TV.
+    private func lookAtDelay() {
+        guard SoundDelayer.isPossible, let now = situation, now.screen != nil || delay > 0 else { return }
+        let output = now.current, saved = Settings.delay(for: output), stepsRun = working
+        guard saved > 0 || delay > 0 else { return }
+        if saved != delayFailedAt { delayFailedAt = nil }
+        guard delayFailedAt == nil else { return }
+        reader.async {
+            let wanted = delayNow(saved: saved, offer: delayOffer(output, channels: output.map { AudioOutputs.channels($0.id) } ?? 0), hasPicture: now.screen != nil, stepsRun: stepsRun, recording: AudioProcesses.recording())
+            DispatchQueue.main.async { if stepsRun == self.working, self.situation?.current == output { self.setDelay(wanted, output) } }
+        }
+    }
+    private func setDelay(_ seconds: Double, _ output: Output?) { delay = seconds; delayer.apply(seconds, to: output) }
+    private func delayFailed(_ trouble: SoundDelayer.Trouble) {
+        delayFailedAt = Settings.delay(for: situation?.current); delay = 0
+        settings.delayFailed(trouble == .nothingHeard ? Texts.delayNotHeard : Texts.delayNotStarted)
+        settings.show()
     }
 
     private func screensChanged() {
@@ -116,7 +139,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 }
             }
             menu.addItem(.sectionHeader(title: Texts.playOn))
-            soundLines(now, shows: shows).forEach { add(menu, $0) }
+            soundLines(now, shows: shows, delay: delay).forEach { add(menu, $0) }
         } else {
             add(menu, Texts.chooseBoth, nil)
         }
@@ -159,7 +182,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if asked { choices += 1 }
         let shown = keeper.shows
         keeper.starting(goal, from: situation ?? director.now)
-        working = true; settings.connecting(true); showIcon()
+        working = true; settings.connecting(true); showIcon(); setDelay(0, nil)   // the outputs change meanwhile
         worker.async {
             let before = director.now
             Self.log.notice("start: \(kind(goal.picture), privacy: .public), chosen \(kind(goal.chosen), privacy: .public), asked \(asked), only screen \(before.choice.screen.map { SecondScreen.isThere($0) == nil } ?? false)")
@@ -189,5 +212,5 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         start(line.goal, asked: true, app: line.app)
     }
     @objc private func openSettings() { settings.show() }
-    @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func quit() { delayer.stopNow(); NSApp.terminate(nil) }
 }
