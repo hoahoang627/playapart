@@ -70,6 +70,8 @@ Without an Apple developer certificate on your Mac the app is signed for this Ma
 
 The **[user guide](docs/guide.md)** has every step with a picture, starting with the Mac, using a phone as the speaker, and what to do when there is no sound.
 
+With headphones or the Mac's own speakers, a slider holds the sound back until voices match the picture on the TV.
+
 It also keeps the connection: a dropped picture comes back, and a dead AirPlay connection is repaired. With your permission a small helper does that without a password.
 
 PlayApart collects nothing and sends nothing out of your home.

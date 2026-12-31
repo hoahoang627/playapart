@@ -10,6 +10,7 @@ PlayApart keeps your Mac's picture on an AirPlay TV and plays its sound on any p
 - [One app on the TV](#one-app-on-the-tv)
 - [Slides on the TV, notes on the Mac](#slides-on-the-tv-notes-on-the-mac)
 - [Only sound, without a TV](#only-sound-without-a-tv)
+- [Headphones: sound and picture together](#headphones-sound-and-picture-together)
 - [It keeps them connected](#it-keeps-them-connected)
 - [Start with the Mac](#start-with-the-mac)
 - [A phone or tablet as the speaker](#a-phone-or-tablet-as-the-speaker)
@@ -138,6 +139,23 @@ The TV leaves AirPlay and stays that way until you choose something for it again
 
 You have no AirPlay TV at all? Choose **No TV, only sound** under **Picture on** in Settings. The menu then shows only the sound devices.
 
+## Headphones: sound and picture together
+
+A TV shows an AirPlay picture a little late. Headphones, Bluetooth speakers and the Mac's own speakers play at once, so voices come before the lips move. PlayApart can hold the sound back:
+
+1. Choose the headphones in the menu under **Play sound on**.
+2. Start a film on the TV.
+3. Open **Settings…** and move **Sound delay** until voices match the lips: 0 to 5 seconds, in steps of 0.05.
+4. The first time, macOS asks whether PlayApart may record the Mac's sound. PlayApart needs that to hold the sound back; it keeps and sends nothing.
+
+PlayApart remembers the delay for each output, and the menu shows it, for example "(0.30 s later)". It is used only while there is a picture on the TV. It is off:
+
+- during a call, or while another app uses the microphone
+- for AirPlay speakers and phones, and for the TV itself: most apps wait for those by themselves
+- for outputs with more than two channels
+
+It needs macOS 14.2 or later. After a minute of silence PlayApart lets the output go, so that the Mac can sleep. The first second of the next sound can then come undelayed, followed by a short gap.
+
 ## It keeps them connected
 
 PlayApart watches the connection in the background and repairs it:
@@ -188,7 +206,9 @@ Don't change the receiver app's settings while it is playing: that can leave the
 | I choose something and only the Settings window opens | PlayApart isn't allowed to connect devices yet: [allow it](#allow-it-to-connect-devices-once), then choose the line again. |
 | It can't connect the speaker | Connect both once by hand in Control Center: first the speaker under Sound, then the TV under Screen Mirroring. From then on PlayApart can move the sound. |
 | The icon isn't there | In full screen, move the pointer to the top of the screen. When there is no room beside the camera, macOS hides icons: click the double arrow **«** in the menu bar to see them. To keep PlayApart in sight, hold Command and drag its icon to the right. |
-| The sound is a little early or late | Sound and picture travel separately, and PlayApart doesn't correct that. Some receiver apps have a delay setting. |
+| The sound is a little early or late | With headphones, Bluetooth or the Mac's speakers: move [Sound delay](#headphones-sound-and-picture-together). With an AirPlay speaker or phone, PlayApart can't correct it; some receiver apps have their own setting for that. |
+| The sound delay does nothing | Look at the text under the slider: it says why, for example because an app is using the microphone. |
+| "No sound arrived to be held back" | Allow PlayApart in System Settings › Privacy & Security › **Screen & System Audio Recording**, then move the slider once more. |
 
 Still wrong? [Open an issue](https://github.com/hoahoang627/playapart/issues) and say which macOS version and devices you have.
 
@@ -198,6 +218,7 @@ Still wrong? [Open an issue](https://github.com/hoahoang627/playapart/issues) an
 |---|---|
 | Local Network | To list the AirPlay devices you can choose from. |
 | Control of Control Center | To press its AirPlay buttons: macOS has no other way for an app to connect an AirPlay device. macOS gives this for all apps at once; PlayApart uses only Control Center, macOS's AirPlay windows, and the window you move to a second screen, which it also brings to the front there when you close the lid. Moving the sound between connected devices doesn't need it. |
+| Recording the Mac's sound | Only if you use the sound delay: to hold the sound back. Nothing is kept or sent. |
 | An administrator's password | Only to restart AirPlay, or once to allow the helper that does it. macOS asks for it itself; PlayApart never sees it. |
 | Working in the background | Only for that helper, and only if you allow it. |
 
