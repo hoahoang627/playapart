@@ -22,6 +22,8 @@ final class DelayRuleTests: XCTestCase {
     func testNeverInACall() {
         for call in [chat, faceTime, webCall] { XCTAssertEqual(now(recording: [macOSItself, call]), 0, call) }
         XCTAssertEqual(now(recording: [macOSItself]), half, "macOS itself listens all the time")
+        XCTAssertEqual(now(recording: [Helper.app]), half, "PlayApart listens to hold the sound back: it went on and off each second")
+        XCTAssertEqual(now(recording: [""]), half, "a tool without a name")
     }
     func testNotForOtherOutputsAndWithinItsLimits() {
         for offer in [DelayOffer.airPlay(speaker.name), .screen, .tooManyChannels(headphones.name), .nothing] { XCTAssertEqual(now(half, offer), 0) }

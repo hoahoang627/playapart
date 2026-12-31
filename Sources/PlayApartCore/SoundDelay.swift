@@ -28,8 +28,8 @@ public func delayNow(saved: Double, offer: DelayOffer, hasPicture: Bool, stepsRu
     return min(max(saved, 0), DelayLimit.mostSeconds)
 }
 /// Whether an app that listens to the microphone is one people talk through or record with. Parts of macOS listen all the time
-/// (com.apple.MediaRemoteUIService did on macOS 27.3.1).
-public func isCall(_ bundle: String) -> Bool { !bundle.hasPrefix(Listeners.apple) || Listeners.people.contains { bundle.hasPrefix($0) } }
+/// (com.apple.MediaRemoteUIService did on macOS 27.3.1), and so does PlayApart while it holds the sound back.
+public func isCall(_ bundle: String) -> Bool { bundle != Helper.app && !bundle.isEmpty && (!bundle.hasPrefix(Listeners.apple) || Listeners.people.contains { bundle.hasPrefix($0) }) }
 enum Listeners {
     static let apple = "com.apple."
     static let people = ["com.apple.avconferenced", "com.apple.FaceTime", "com.apple.WebKit", "com.apple.Safari", "com.apple.VoiceMemos", "com.apple.QuickTimePlayerX", "com.apple.garageband", "com.apple.logic"]
